@@ -1,0 +1,88 @@
+import { I } from "@/components/icons";
+import { AvatarStack } from "@/components/ui/Avatar";
+import { DueDate } from "@/components/ui/DueDate";
+import { LabelPill } from "@/components/ui/LabelPill";
+import { PriorityBadge } from "@/components/ui/PriorityBadge";
+import type { Card } from "@/types";
+
+interface KanbanCardProps {
+  card: Card;
+  onOpen: (id: string) => void;
+}
+
+export function KanbanCard({ card, onOpen }: KanbanCardProps) {
+  return (
+    <div
+      onClick={() => onOpen(card.id)}
+      className="kcard bg-white rounded-lg border border-ink-200 p-3 shadow-card cursor-pointer relative"
+    >
+      {card.recurring && (
+        <div
+          className="absolute top-2 right-2 text-ink-400"
+          title={card.recurringRule || "Recurring"}
+        >
+          <I.Repeat size={13} />
+        </div>
+      )}
+
+      <div className="flex items-center gap-1.5 flex-wrap pr-5">
+        <PriorityBadge priority={card.priority} />
+        {card.labels.map((l) => (
+          <LabelPill key={l} id={l} />
+        ))}
+      </div>
+
+      <div className="text-[13.5px] font-semibold text-ink-900 leading-snug mt-2 pr-1">
+        {card.title}
+      </div>
+
+      {card.checklist.total > 0 && (
+        <div className="mt-2.5">
+          <div className="flex items-center justify-between text-[10px] text-ink-500 mb-1">
+            <span className="inline-flex items-center gap-1">
+              <I.Check size={11} /> Checklist
+            </span>
+            <span className="font-semibold text-ink-700">
+              {card.checklist.done}/{card.checklist.total}
+            </span>
+          </div>
+          <div className="h-1 bg-ink-200 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-indigo-600 rounded-full"
+              style={{
+                width: `${
+                  (card.checklist.done / card.checklist.total) * 100
+                }%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between mt-3">
+        <div className="flex items-center gap-2 text-ink-400">
+          <DueDate value={card.due} state={card.dueState} />
+          {card.comments > 0 && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-ink-500">
+              <I.Comment size={12} />
+              {card.comments}
+            </span>
+          )}
+          {card.attachments > 0 && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-ink-500">
+              <I.Paperclip size={12} />
+              {card.attachments}
+            </span>
+          )}
+        </div>
+        <div className="flex">
+          {card.assignees.length > 0 ? (
+            <AvatarStack ids={card.assignees} size={22} />
+          ) : (
+            <div className="w-[22px] h-[22px] rounded-full border border-dashed border-ink-300" />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
