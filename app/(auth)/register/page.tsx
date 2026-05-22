@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signUp } from "@/app/(auth)/actions";
 import { I } from "@/components/icons";
 import { Wordmark } from "@/components/ui/Wordmark";
@@ -14,6 +14,11 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  // Render client-side only — keeps browser extensions (password managers)
+  // from corrupting server HTML and triggering a hydration error.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   async function attempt() {
     setError(null);
     setPending(true);
@@ -24,6 +29,8 @@ export default function RegisterPage() {
       setPending(false);
     }
   }
+
+  if (!mounted) return null;
 
   return (
     <>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "@/app/(auth)/actions";
 import { I } from "@/components/icons";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -16,6 +16,11 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  // Render client-side only — keeps browser extensions (password managers)
+  // from corrupting server HTML and triggering a hydration error.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   async function attempt(e: string, p: string) {
     setError(null);
     setPending(true);
@@ -26,6 +31,8 @@ export default function LoginPage() {
       setPending(false);
     }
   }
+
+  if (!mounted) return null;
 
   return (
     <>
