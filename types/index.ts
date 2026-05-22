@@ -53,3 +53,10 @@ export interface BoardColumn {
   id: ColumnId;
   name: string;
 }
+
+// The signed-in user, as passed into the dashboard chrome.
+export interface ChromeUser {
+  id: string;
+  name: string;
+  email: string;
+}

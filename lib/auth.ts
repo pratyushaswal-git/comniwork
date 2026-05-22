@@ -1,0 +1,40 @@
+import type { User } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { createClient } from "@/lib/supabase/server";
+
+// Returns the signed-in user's profile row, or null if not authenticated.
+// Self-heals: if a Supabase auth user exists without a profile row, one is
+// created on the fly.
+export async function getCurrentUser(): Promise<User | null> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  let dbUser = await prisma.user.findUnique({ where: { id: user.id } });
+  if (!dbUser) {
+    dbUser = await prisma.user.create({
+      data: {
+        id: user.id,
+        email: user.email ?? `${user.id}@comniwork.local`,
+        name:
+          (user.user_metadata?.name as string | undefined) ??
+          user.email?.split("@")[0] ??
+          "User",
+      },
+    });
+  }
+  return dbUser;
+}
+
+// The only access rule in Comniwork: are you a member of this workspace?
+export async function isWorkspaceMember(
+  userId: string,
+  workspaceId: string,
+): Promise<boolean> {
+  const member = await prisma.workspaceMember.findUnique({
+    where: { userId_workspaceId: { userId, workspaceId } },
+  });
+  return member !== null;
+}

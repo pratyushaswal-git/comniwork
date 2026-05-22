@@ -349,6 +349,13 @@ const Lock = (p: IconProps) => (
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />
   </Ic>
 );
+const LogOut = (p: IconProps) => (
+  <Ic {...p}>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <path d="m16 17 5-5-5-5" />
+    <path d="M21 12H9" />
+  </Ic>
+);
 
 export const I = {
   Home,
@@ -405,6 +412,7 @@ export const I = {
   Play,
   Mail,
   Lock,
+  LogOut,
 };
 
 export type IconComponent = (p: IconProps) => ReactNode;

@@ -6,13 +6,27 @@ import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
 import { Wordmark } from "@/components/ui/Wordmark";
-import { CURRENT_USER, WORKSPACE } from "@/lib/mock-data";
+import { WORKSPACE } from "@/lib/mock-data";
+import { avatarColor } from "@/lib/utils";
+import type { ChromeUser } from "@/types";
 
 const NOTIF_COUNT = 3;
 
-export function Sidebar({ onNotifClick }: { onNotifClick: () => void }) {
+export function Sidebar({
+  user,
+  onNotifClick,
+}: {
+  user: ChromeUser;
+  onNotifClick: () => void;
+}) {
   const pathname = usePathname();
   const ws = WORKSPACE.slug;
+  const member = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    color: avatarColor(user.id),
+  };
 
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: I.Home, href: "/dashboard" },
@@ -173,16 +187,16 @@ export function Sidebar({ onNotifClick }: { onNotifClick: () => void }) {
         }`}
       >
         {collapsed ? (
-          <Avatar member={CURRENT_USER} size={32} />
+          <Avatar member={member} size={32} />
         ) : (
           <div className="flex items-center gap-2.5 px-1">
-            <Avatar member={CURRENT_USER} size={32} />
+            <Avatar member={member} size={32} />
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold truncate">
-                {CURRENT_USER.name}
+                {user.name}
               </div>
               <div className="text-[11px] text-indigo-300/80 truncate">
-                {CURRENT_USER.email}
+                {user.email}
               </div>
             </div>
             <button className="p-1.5 rounded-md hover:bg-white/10 text-indigo-200">

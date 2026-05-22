@@ -1,0 +1,231 @@
+// Comniwork database schema.
+// Source of truth: the schema documented in CLAUDE.md.
+// No role field on WorkspaceMember — flat permissions, all members equal.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  // id is set to the Supabase Auth user UUID on creation; cuid() is only a fallback.
+  id            String            @id @default(cuid())
+  email         String            @unique
+  name          String
+  avatarUrl     String?
+  createdAt     DateTime          @default(now())
+  workspaces    WorkspaceMember[]
+  assignedCards CardAssignee[]
+  comments      Comment[]
+  notifications Notification[]
+  activities    Activity[]
+  notes         Note[]
+}
+
+model Workspace {
+  id        String            @id @default(cuid())
+  name      String
+  slug      String            @unique
+  color     String            @default("#4F46E5")
+  icon      String?
+  createdAt DateTime          @default(now())
+  members   WorkspaceMember[]
+  boards    Board[]
+  notes     Note[]
+  labels    Label[]
+}
+
+// No role field — all members have identical full access.
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  userId      String
+  workspaceId String
+  joinedAt    DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id])
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model Board {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  workspaceId String
+  position    Int
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  columns     Column[]
+
+  @@index([workspaceId])
+}
+
+model Column {
+  id       String @id @default(cuid())
+  name     String
+  color    String @default("#E2E8F0")
+  position Int
+  boardId  String
+  board    Board  @relation(fields: [boardId], references: [id])
+  cards    Card[]
+
+  @@index([boardId])
+}
+
+model Card {
+  id              String         @id @default(cuid())
+  title           String
+  description     String?
+  position        Int
+  priority        Priority       @default(MEDIUM)
+  dueDate         DateTime?
+  isRecurring     Boolean        @default(false)
+  recurringRule   String? // DAILY | EVERY_MONDAY | WEEKLY | BIWEEKLY | MONTHLY | FIRST_OF_MONTH
+  recurringPaused Boolean        @default(false)
+  columnId        String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  column          Column         @relation(fields: [columnId], references: [id])
+  assignees       CardAssignee[]
+  labels          CardLabel[]
+  checklists      Checklist[]
+  comments        Comment[]
+  attachments     Attachment[]
+  activities      Activity[]
+
+  @@index([columnId])
+  @@index([dueDate])
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model CardAssignee {
+  id     String @id @default(cuid())
+  cardId String
+  userId String
+  card   Card   @relation(fields: [cardId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([cardId, userId])
+  @@index([userId])
+}
+
+model Label {
+  id          String      @id @default(cuid())
+  name        String
+  color       String
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id])
+  cards       CardLabel[]
+
+  @@index([workspaceId])
+}
+
+model CardLabel {
+  cardId  String
+  labelId String
+  card    Card   @relation(fields: [cardId], references: [id])
+  label   Label  @relation(fields: [labelId], references: [id])
+
+  @@id([cardId, labelId])
+  @@index([labelId])
+}
+
+model Checklist {
+  id     String          @id @default(cuid())
+  title  String
+  cardId String
+  card   Card            @relation(fields: [cardId], references: [id])
+  items  ChecklistItem[]
+
+  @@index([cardId])
+}
+
+model ChecklistItem {
+  id          String    @id @default(cuid())
+  text        String
+  isCompleted Boolean   @default(false)
+  position    Int
+  checklistId String
+  checklist   Checklist @relation(fields: [checklistId], references: [id])
+
+  @@index([checklistId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  cardId    String
+  userId    String
+  createdAt DateTime @default(now())
+  card      Card     @relation(fields: [cardId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([cardId])
+  @@index([userId])
+}
+
+model Attachment {
+  id        String   @id @default(cuid())
+  name      String
+  url       String
+  cardId    String
+  createdAt DateTime @default(now())
+  card      Card     @relation(fields: [cardId], references: [id])
+
+  @@index([cardId])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  action    String // e.g. "moved card to In Progress", "assigned to Maya"
+  cardId    String
+  userId    String
+  createdAt DateTime @default(now())
+  card      Card     @relation(fields: [cardId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([cardId])
+  @@index([userId])
+}
+
+model Note {
+  id          String    @id @default(cuid())
+  title       String
+  content     String? // JSON from Tiptap
+  folder      String?
+  isPinned    Boolean   @default(false)
+  workspaceId String
+  authorId    String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  author      User      @relation(fields: [authorId], references: [id])
+
+  @@index([workspaceId])
+  @@index([authorId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String // ASSIGNED | MENTIONED | DUE_SOON | OVERDUE | CARD_MOVED
+  message   String
+  isRead    Boolean  @default(false)
+  userId    String
+  linkTo    String? // URL to the relevant card/board
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
