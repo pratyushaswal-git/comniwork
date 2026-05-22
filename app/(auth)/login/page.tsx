@@ -62,6 +62,7 @@ export default function LoginPage() {
               <input
                 type="email"
                 required
+                suppressHydrationWarning
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.com"
@@ -90,6 +91,7 @@ export default function LoginPage() {
               <input
                 type={show ? "text" : "password"}
                 required
+                suppressHydrationWarning
                 value={pw}
                 onChange={(e) => setPw(e.target.value)}
                 placeholder="••••••••"

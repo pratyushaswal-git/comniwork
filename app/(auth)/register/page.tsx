@@ -64,6 +64,7 @@ export default function RegisterPage() {
               <input
                 type="text"
                 required
+                suppressHydrationWarning
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Alex Rivera"
@@ -82,6 +83,7 @@ export default function RegisterPage() {
               <input
                 type="email"
                 required
+                suppressHydrationWarning
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.com"
@@ -103,6 +105,7 @@ export default function RegisterPage() {
                 type={show ? "text" : "password"}
                 required
                 minLength={6}
+                suppressHydrationWarning
                 value={pw}
                 onChange={(e) => setPw(e.target.value)}
                 placeholder="At least 6 characters"

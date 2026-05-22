@@ -26,8 +26,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${jetBrainsMono.variable}`}>
-      <body className="antialiased text-ink-900">{children}</body>
+    <html
+      lang="en"
+      className={`${dmSans.variable} ${jetBrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="antialiased text-ink-900" suppressHydrationWarning>
+        {children}
+      </body>
     </html>
   );
 }
