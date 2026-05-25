@@ -1,10 +1,38 @@
 import type { NextRequest } from "next/server";
-import { fail, forbidden, ok, serverError, unauthorized } from "@/lib/api";
+import {
+  fail,
+  forbidden,
+  notFound,
+  ok,
+  serverError,
+  unauthorized,
+} from "@/lib/api";
 import { canEditCard, canEditColumn, getCurrentUser } from "@/lib/auth";
-import { type CardUpdate, deleteCard, updateCard } from "@/lib/data/cards";
+import {
+  type CardUpdate,
+  deleteCard,
+  getCardDetail,
+  setCardAssignees,
+  updateCard,
+} from "@/lib/data/cards";
 import type { Priority } from "@/types";
 
 const ALLOWED_PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: { id: string } },
+) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) return unauthorized();
+    const detail = await getCardDetail(params.id, user.id);
+    if (!detail) return notFound("Card not found.");
+    return ok(detail);
+  } catch (e) {
+    return serverError(e);
+  }
+}
 
 export async function PATCH(
   req: NextRequest,
@@ -54,9 +82,25 @@ export async function PATCH(
       updates.recurringPaused = body.recurringPaused;
     }
 
-    if (Object.keys(updates).length === 0) return fail("Nothing to update.");
-    const card = await updateCard(params.id, updates);
-    return ok(card);
+    // Assignee set replacement — pass `assigneeIds: [...]`. Empty array
+    // is meaningful (= clear all assignees), so we detect by presence.
+    const wantsAssignees = Array.isArray(body.assigneeIds);
+    const assigneeIds = wantsAssignees
+      ? (body.assigneeIds as unknown[]).filter(
+          (s): s is string => typeof s === "string",
+        )
+      : null;
+
+    if (Object.keys(updates).length === 0 && !wantsAssignees) {
+      return fail("Nothing to update.");
+    }
+    if (Object.keys(updates).length > 0) {
+      await updateCard(params.id, updates);
+    }
+    if (assigneeIds) {
+      await setCardAssignees(params.id, assigneeIds);
+    }
+    return ok({ id: params.id });
   } catch (e) {
     return serverError(e);
   }

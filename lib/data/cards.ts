@@ -1,5 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import { CARD_INCLUDE, toCardView, type CardView } from "./view-models";
+import {
+  CARD_INCLUDE,
+  toCardView,
+  toUserLite,
+  type CardView,
+  type LabelView,
+  type UserLite,
+} from "./view-models";
 
 // All cards assigned to a given user, across every workspace they're in.
 export async function getCardsAssignedToUser(
@@ -91,6 +98,165 @@ export interface CardUpdate {
 
 export async function updateCard(id: string, opts: CardUpdate) {
   return prisma.card.update({ where: { id }, data: opts });
+}
+
+// Replace the card's assignee set with the given user ids — diff the
+// existing rows so we minimise churn.
+export async function setCardAssignees(cardId: string, userIds: string[]) {
+  const existing = await prisma.cardAssignee.findMany({
+    where: { cardId },
+    select: { userId: true },
+  });
+  const existingIds = existing.map((e) => e.userId);
+  const existingSet = new Set(existingIds);
+  const nextSet = new Set(userIds);
+  const toAdd = userIds.filter((u) => !existingSet.has(u));
+  const toRemove = existingIds.filter((u) => !nextSet.has(u));
+  if (toAdd.length === 0 && toRemove.length === 0) return;
+  await prisma.$transaction([
+    ...(toRemove.length
+      ? [
+          prisma.cardAssignee.deleteMany({
+            where: { cardId, userId: { in: toRemove } },
+          }),
+        ]
+      : []),
+    ...toAdd.map((userId) =>
+      prisma.cardAssignee.create({ data: { cardId, userId } }),
+    ),
+  ]);
+}
+
+// ——— Detail query ———
+
+export interface ChecklistItemView {
+  id: string;
+  text: string;
+  isCompleted: boolean;
+  position: number;
+}
+
+export interface ChecklistView {
+  id: string;
+  title: string;
+  items: ChecklistItemView[];
+}
+
+export interface CardColumnOption {
+  id: string;
+  name: string;
+}
+
+// Full card-detail payload — drives the CardModal.
+export interface CardDetail {
+  id: string;
+  title: string;
+  description: string | null;
+  columnId: string;
+  columnName: string;
+  boardId: string;
+  boardName: string;
+  workspaceId: string;
+  workspaceName: string;
+  workspaceColor: string;
+  workspaceSlug: string;
+  priority: Priority;
+  dueDate: string | null; // ISO
+  isRecurring: boolean;
+  recurringRule: string | null;
+  recurringPaused: boolean;
+  assignees: UserLite[];
+  labels: LabelView[];
+  checklists: ChecklistView[];
+  createdAt: string; // ISO
+  // Pickers
+  members: UserLite[];
+  availableColumns: CardColumnOption[];
+}
+
+export async function getCardDetail(
+  cardId: string,
+  userId: string,
+): Promise<CardDetail | null> {
+  const card = await prisma.card.findFirst({
+    where: {
+      id: cardId,
+      column: { board: { workspace: { members: { some: { userId } } } } },
+    },
+    include: {
+      column: {
+        include: {
+          board: {
+            include: {
+              workspace: {
+                select: { id: true, name: true, color: true, slug: true },
+              },
+              columns: {
+                orderBy: { position: "asc" },
+                select: { id: true, name: true },
+              },
+            },
+          },
+        },
+      },
+      assignees: { include: { user: true } },
+      labels: { include: { label: true } },
+      checklists: {
+        orderBy: { id: "asc" },
+        include: {
+          items: { orderBy: { position: "asc" } },
+        },
+      },
+    },
+  });
+  if (!card) return null;
+
+  const wsMembers = await prisma.workspaceMember.findMany({
+    where: { workspaceId: card.column.board.workspace.id },
+    include: { user: true },
+    orderBy: { joinedAt: "asc" },
+  });
+
+  return {
+    id: card.id,
+    title: card.title,
+    description: card.description,
+    columnId: card.columnId,
+    columnName: card.column.name,
+    boardId: card.column.board.id,
+    boardName: card.column.board.name,
+    workspaceId: card.column.board.workspace.id,
+    workspaceName: card.column.board.workspace.name,
+    workspaceColor: card.column.board.workspace.color,
+    workspaceSlug: card.column.board.workspace.slug,
+    priority: card.priority as Priority,
+    dueDate: card.dueDate ? card.dueDate.toISOString() : null,
+    isRecurring: card.isRecurring,
+    recurringRule: card.recurringRule,
+    recurringPaused: card.recurringPaused,
+    assignees: card.assignees.map((a) => toUserLite(a.user)),
+    labels: card.labels.map((cl) => ({
+      id: cl.label.id,
+      name: cl.label.name,
+      color: cl.label.color,
+    })),
+    checklists: card.checklists.map((cl) => ({
+      id: cl.id,
+      title: cl.title,
+      items: cl.items.map((it) => ({
+        id: it.id,
+        text: it.text,
+        isCompleted: it.isCompleted,
+        position: it.position,
+      })),
+    })),
+    createdAt: card.createdAt.toISOString(),
+    members: wsMembers.map((m) => toUserLite(m.user)),
+    availableColumns: card.column.board.columns.map((c) => ({
+      id: c.id,
+      name: c.name,
+    })),
+  };
 }
 
 // Reorder one or more columns at once. Each entry's `cardIds` is the full

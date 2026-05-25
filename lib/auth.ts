@@ -81,3 +81,37 @@ export async function canEditCard(
   });
   return c !== null;
 }
+
+export async function canEditChecklist(
+  userId: string,
+  checklistId: string,
+): Promise<boolean> {
+  const cl = await prisma.checklist.findFirst({
+    where: {
+      id: checklistId,
+      card: {
+        column: { board: { workspace: { members: { some: { userId } } } } },
+      },
+    },
+    select: { id: true },
+  });
+  return cl !== null;
+}
+
+export async function canEditChecklistItem(
+  userId: string,
+  itemId: string,
+): Promise<boolean> {
+  const it = await prisma.checklistItem.findFirst({
+    where: {
+      id: itemId,
+      checklist: {
+        card: {
+          column: { board: { workspace: { members: { some: { userId } } } } },
+        },
+      },
+    },
+    select: { id: true },
+  });
+  return it !== null;
+}
