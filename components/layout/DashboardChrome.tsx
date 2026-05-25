@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import type { WorkspaceLite } from "@/lib/data/workspaces";
 import type { ChromeUser } from "@/types";
 import { MobileNav } from "./MobileNav";
 import { NotificationsDropdown } from "./NotificationsDropdown";
@@ -9,16 +10,22 @@ import { TopBar } from "./TopBar";
 
 export function DashboardChrome({
   user,
+  workspaces,
   children,
 }: {
   user: ChromeUser;
+  workspaces: WorkspaceLite[];
   children: ReactNode;
 }) {
   const [notifOpen, setNotifOpen] = useState(false);
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <Sidebar user={user} onNotifClick={() => setNotifOpen(true)} />
+      <Sidebar
+        user={user}
+        workspaces={workspaces}
+        onNotifClick={() => setNotifOpen(true)}
+      />
 
       <div className="flex-1 flex flex-col min-w-0 relative">
         <TopBar user={user} onBellClick={() => setNotifOpen((v) => !v)} />
@@ -32,7 +39,10 @@ export function DashboardChrome({
         )}
       </div>
 
-      <MobileNav onNotifClick={() => setNotifOpen(true)} />
+      <MobileNav
+        workspaces={workspaces}
+        onNotifClick={() => setNotifOpen(true)}
+      />
     </div>
   );
 }

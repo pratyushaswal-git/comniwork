@@ -6,7 +6,7 @@ import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
 import { Wordmark } from "@/components/ui/Wordmark";
-import { WORKSPACE } from "@/lib/mock-data";
+import type { WorkspaceLite } from "@/lib/data/workspaces";
 import { avatarColor } from "@/lib/utils";
 import type { ChromeUser } from "@/types";
 
@@ -14,13 +14,19 @@ const NOTIF_COUNT = 3;
 
 export function Sidebar({
   user,
+  workspaces,
   onNotifClick,
 }: {
   user: ChromeUser;
+  workspaces: WorkspaceLite[];
   onNotifClick: () => void;
 }) {
   const pathname = usePathname();
-  const ws = WORKSPACE.slug;
+  const slugFromPath = pathname.split("/")[1];
+  const activeWorkspace =
+    workspaces.find((w) => w.slug === slugFromPath) ?? workspaces[0] ?? null;
+  const wsSlug = activeWorkspace?.slug ?? null;
+
   const member = {
     id: user.id,
     name: user.name,
@@ -28,26 +34,23 @@ export function Sidebar({
     color: avatarColor(user.id),
   };
 
+  const wsLink = (path: string) => (wsSlug ? `/${wsSlug}${path}` : "#");
+
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: I.Home, href: "/dashboard" },
-    {
-      id: "boards",
-      label: "Boards",
-      icon: I.Board,
-      href: `/${ws}/boards/client-projects`,
-    },
-    { id: "notes", label: "Notes", icon: I.Notes, href: `/${ws}/notes` },
+    { id: "boards", label: "Boards", icon: I.Board, href: wsLink("/boards") },
+    { id: "notes", label: "Notes", icon: I.Notes, href: wsLink("/notes") },
     {
       id: "calendar",
       label: "Calendar",
       icon: I.Calendar,
-      href: `/${ws}/calendar`,
+      href: wsLink("/calendar"),
     },
     {
       id: "recurring",
       label: "Recurring Tasks",
       icon: I.Repeat,
-      href: `/${ws}/recurring`,
+      href: wsLink("/recurring"),
     },
   ];
 
@@ -64,7 +67,7 @@ export function Sidebar({
               ? "recurring"
               : "";
 
-  const collapsed = pathname.includes("/boards");
+  const collapsed = /\/boards\/[^/]+/.test(pathname);
 
   return (
     <aside
@@ -94,30 +97,49 @@ export function Sidebar({
             Workspace
           </div>
           <div className="space-y-0.5">
-            <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-md bg-white/10 cursor-pointer">
-              <Workspace name="Spark Agency" size={22} color="#4F46E5" />
-              <span className="text-sm font-medium flex-1 truncate">
-                Spark Agency
-              </span>
-              <I.Chevron size={14} className="text-indigo-200" />
-            </div>
-            <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-white/5 cursor-pointer">
-              <Workspace name="Personal" size={22} color="#64748B" />
-              <span className="text-sm text-indigo-100/80 flex-1 truncate">
-                Personal
-              </span>
-            </div>
-            <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-md text-indigo-300 hover:text-white hover:bg-white/5 cursor-pointer">
+            {workspaces.map((w) => {
+              const isActive = w.slug === wsSlug;
+              return (
+                <Link
+                  key={w.id}
+                  href={`/${w.slug}/boards`}
+                  className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md ${
+                    isActive ? "bg-white/10" : "hover:bg-white/5"
+                  }`}
+                >
+                  <Workspace name={w.name} size={22} color={w.color} />
+                  <span
+                    className={`text-sm flex-1 truncate ${
+                      isActive
+                        ? "font-medium text-white"
+                        : "text-indigo-100/80"
+                    }`}
+                  >
+                    {w.name}
+                  </span>
+                  {isActive && (
+                    <I.Chevron size={14} className="text-indigo-200" />
+                  )}
+                </Link>
+              );
+            })}
+            <button className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-indigo-300 hover:text-white hover:bg-white/5 cursor-pointer">
               <div className="w-[22px] h-[22px] rounded-md border border-dashed border-indigo-400/40 flex items-center justify-center">
                 <I.PlusSm />
               </div>
               <span className="text-sm">New Workspace</span>
-            </div>
+            </button>
           </div>
         </div>
       ) : (
         <div className="pt-3 pb-2 flex justify-center">
-          <Workspace name="Spark Agency" size={28} color="#4F46E5" />
+          {activeWorkspace && (
+            <Workspace
+              name={activeWorkspace.name}
+              size={28}
+              color={activeWorkspace.color}
+            />
+          )}
         </div>
       )}
 

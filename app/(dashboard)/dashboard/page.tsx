@@ -1,15 +1,43 @@
+import { redirect } from "next/navigation";
 import { I } from "@/components/icons";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { TaskRow } from "@/components/dashboard/TaskRow";
-import { ALL_CARDS, CURRENT_USER } from "@/lib/mock-data";
+import { getCurrentUser } from "@/lib/auth";
+import {
+  getCardsAssignedToUser,
+  getUserCardStats,
+} from "@/lib/data/cards";
 
-export default function DashboardPage() {
-  const today = "Wednesday, May 21";
-  const myTasks = ALL_CARDS.filter((c) => c.assignees.includes(CURRENT_USER.id));
-  const overdue = ALL_CARDS.filter((c) => c.dueState === "overdue");
-  const dueWeek = ALL_CARDS.filter(
-    (c) => c.dueState === "today" || c.dueState === "normal",
-  ).slice(0, 3);
+function greetingFor(hour: number): string {
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+const TODAY_FMT = new Intl.DateTimeFormat("en-US", {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+});
+
+export default async function DashboardPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const [cards, stats] = await Promise.all([
+    getCardsAssignedToUser(user.id),
+    getUserCardStats(user.id),
+  ]);
+
+  const overdue = cards.filter((c) => c.dueState === "overdue");
+  const dueThisWeek = cards
+    .filter((c) => c.dueState === "today" || c.dueState === "normal")
+    .slice(0, 5);
+  const open = cards.filter((c) => c.dueState !== "done");
+
+  const now = new Date();
+  const greeting = greetingFor(now.getHours());
+  const todayLabel = TODAY_FMT.format(now);
 
   return (
     <main className="flex-1 overflow-auto">
@@ -18,12 +46,12 @@ export default function DashboardPage() {
         <div className="flex items-end justify-between flex-wrap gap-3">
           <div>
             <h1 className="text-[24px] sm:text-[28px] font-bold tracking-tight">
-              Good morning, {CURRENT_USER.name}{" "}
-              <span className="inline-block">👋</span>
+              {greeting}, {user.name} <span className="inline-block">👋</span>
             </h1>
             <p className="text-sm text-ink-500 mt-1">
-              {today} · You have{" "}
-              <strong className="text-ink-900">3</strong> tasks due today
+              {todayLabel} · You have{" "}
+              <strong className="text-ink-900">{stats.dueToday}</strong>{" "}
+              task{stats.dueToday === 1 ? "" : "s"} due today
             </p>
           </div>
           <button className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg px-3.5 py-2 shadow-card">
@@ -35,25 +63,25 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-7">
           <StatCard
             label="Total Tasks"
-            value="12"
+            value={String(stats.total)}
             icon={<I.Inbox size={18} className="text-ink-400" />}
           />
           <StatCard
             label="Due Today"
-            value="3"
+            value={String(stats.dueToday)}
             accent="text-amber-500"
             icon={<I.Clock size={18} className="text-amber-500" />}
           />
           <StatCard
             label="Overdue"
-            value="1"
+            value={String(stats.overdue)}
             tint="bg-rose-500/[.06] border-rose-500/30"
             accent="text-rose-500"
             icon={<I.AlertTri size={18} className="text-rose-500" />}
           />
           <StatCard
             label="Done This Week"
-            value="7"
+            value={String(stats.doneThisWeek)}
             tint="bg-emerald-500/[.06] border-emerald-500/30"
             accent="text-emerald-600"
             icon={<I.Check size={18} className="text-emerald-600" />}
@@ -82,41 +110,51 @@ export default function DashboardPage() {
           </section>
         )}
 
-        {/* My Tasks */}
+        {/* My Tasks (open) */}
         <section className="mt-8">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-sm font-semibold text-ink-800 flex items-center gap-2">
               My Tasks{" "}
-              <span className="text-ink-400 font-medium">{myTasks.length}</span>
+              <span className="text-ink-400 font-medium">{open.length}</span>
             </h2>
             <button className="text-xs font-medium text-indigo-600 hover:underline">
               View all
             </button>
           </div>
-          <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
-            {myTasks.map((c) => (
-              <TaskRow key={c.id} card={c} />
-            ))}
-          </div>
+          {open.length > 0 ? (
+            <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
+              {open.map((c) => (
+                <TaskRow key={c.id} card={c} />
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white border border-ink-200 rounded-xl shadow-card p-8 text-center text-sm text-ink-500">
+              You&apos;re all caught up — no open tasks assigned to you.
+            </div>
+          )}
         </section>
 
         {/* Due This Week */}
-        <section className="mt-8 mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-semibold text-ink-800 flex items-center gap-2">
-              Due This Week{" "}
-              <span className="text-ink-400 font-medium">{dueWeek.length}</span>
-            </h2>
-            <button className="text-xs font-medium text-indigo-600 hover:underline">
-              View calendar →
-            </button>
-          </div>
-          <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
-            {dueWeek.map((c) => (
-              <TaskRow key={c.id} card={c} />
-            ))}
-          </div>
-        </section>
+        {dueThisWeek.length > 0 && (
+          <section className="mt-8 mb-8">
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-sm font-semibold text-ink-800 flex items-center gap-2">
+                Due This Week{" "}
+                <span className="text-ink-400 font-medium">
+                  {dueThisWeek.length}
+                </span>
+              </h2>
+              <button className="text-xs font-medium text-indigo-600 hover:underline">
+                View calendar →
+              </button>
+            </div>
+            <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
+              {dueThisWeek.map((c) => (
+                <TaskRow key={c.id} card={c} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );

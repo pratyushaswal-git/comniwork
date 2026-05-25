@@ -3,10 +3,10 @@ import { AvatarStack } from "@/components/ui/Avatar";
 import { DueDate } from "@/components/ui/DueDate";
 import { LabelPill } from "@/components/ui/LabelPill";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
-import type { Card } from "@/types";
+import type { CardView } from "@/lib/data/view-models";
 
 interface KanbanCardProps {
-  card: Card;
+  card: CardView;
   onOpen: (id: string) => void;
 }
 
@@ -16,7 +16,7 @@ export function KanbanCard({ card, onOpen }: KanbanCardProps) {
       onClick={() => onOpen(card.id)}
       className="kcard bg-white rounded-lg border border-ink-200 p-3 shadow-card cursor-pointer relative"
     >
-      {card.recurring && (
+      {card.isRecurring && (
         <div
           className="absolute top-2 right-2 text-ink-400"
           title={card.recurringRule || "Recurring"}
@@ -28,7 +28,7 @@ export function KanbanCard({ card, onOpen }: KanbanCardProps) {
       <div className="flex items-center gap-1.5 flex-wrap pr-5">
         <PriorityBadge priority={card.priority} />
         {card.labels.map((l) => (
-          <LabelPill key={l} id={l} />
+          <LabelPill key={l.id} label={l} />
         ))}
       </div>
 
@@ -77,7 +77,7 @@ export function KanbanCard({ card, onOpen }: KanbanCardProps) {
         </div>
         <div className="flex">
           {card.assignees.length > 0 ? (
-            <AvatarStack ids={card.assignees} size={22} />
+            <AvatarStack members={card.assignees} size={22} />
           ) : (
             <div className="w-[22px] h-[22px] rounded-full border border-dashed border-ink-300" />
           )}

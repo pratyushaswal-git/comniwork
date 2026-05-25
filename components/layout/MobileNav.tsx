@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { I, type IconComponent } from "@/components/icons";
-import { WORKSPACE } from "@/lib/mock-data";
+import type { WorkspaceLite } from "@/lib/data/workspaces";
 
 interface NavTabProps {
   icon: IconComponent;
@@ -44,9 +44,18 @@ function NavTab({ icon: Icon, label, active, badge, href, onClick }: NavTabProps
   );
 }
 
-export function MobileNav({ onNotifClick }: { onNotifClick: () => void }) {
+export function MobileNav({
+  workspaces,
+  onNotifClick,
+}: {
+  workspaces: WorkspaceLite[];
+  onNotifClick: () => void;
+}) {
   const pathname = usePathname();
-  const ws = WORKSPACE.slug;
+  const slugFromPath = pathname.split("/")[1];
+  const activeWorkspace =
+    workspaces.find((w) => w.slug === slugFromPath) ?? workspaces[0] ?? null;
+  const wsSlug = activeWorkspace?.slug;
 
   return (
     <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-ink-200 flex items-stretch justify-around pb-5 pt-1.5 shadow-softUp">
@@ -59,13 +68,13 @@ export function MobileNav({ onNotifClick }: { onNotifClick: () => void }) {
       <NavTab
         icon={I.Board}
         label="Boards"
-        href={`/${ws}/boards/client-projects`}
+        href={wsSlug ? `/${wsSlug}/boards` : "#"}
         active={pathname.includes("/boards")}
       />
       <NavTab
         icon={I.Notes}
         label="Notes"
-        href={`/${ws}/notes`}
+        href={wsSlug ? `/${wsSlug}/notes` : "#"}
         active={pathname.includes("/notes")}
       />
       <NavTab icon={I.Bell} label="Notifs" badge onClick={onNotifClick} />

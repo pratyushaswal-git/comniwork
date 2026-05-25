@@ -4,12 +4,8 @@ import { useState, type ReactNode } from "react";
 import { I } from "@/components/icons";
 import { AvatarStack } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
-import {
-  ALL_CARDS,
-  COLUMNS,
-  COLUMN_TINTS,
-  TEAM,
-} from "@/lib/mock-data";
+import type { BoardWithData } from "@/lib/data/boards";
+import { columnTint, type UserLite } from "@/lib/data/view-models";
 import { CardModal } from "./CardModal";
 import { KanbanCard } from "./KanbanCard";
 import { KanbanColumn } from "./KanbanColumn";
@@ -38,15 +34,28 @@ function FilterChip({
   );
 }
 
-export function Board() {
-  const [openCardId, setOpenCardId] = useState<string | null>(null);
-  const [colIdx, setColIdx] = useState(2); // mobile: In Progress
+interface BoardProps {
+  board: BoardWithData;
+  members: UserLite[];
+}
 
-  const mobileCol = COLUMNS[colIdx];
-  const mobileCards = ALL_CARDS.filter((c) => c.column === mobileCol.id);
+export function Board({ board, members }: BoardProps) {
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const inProgressIdx = board.columns.findIndex(
+    (c) => c.name === "In Progress",
+  );
+  const [colIdx, setColIdx] = useState(
+    inProgressIdx >= 0 ? inProgressIdx : 0,
+  );
+
+  const totalCards = board.columns.reduce((s, c) => s + c.cards.length, 0);
+  const mobileColIdx = Math.min(colIdx, Math.max(0, board.columns.length - 1));
+  const mobileCol = board.columns[mobileColIdx];
+  const mobileCards = mobileCol?.cards ?? [];
 
   const goPrev = () => setColIdx((i) => Math.max(0, i - 1));
-  const goNext = () => setColIdx((i) => Math.min(COLUMNS.length - 1, i + 1));
+  const goNext = () =>
+    setColIdx((i) => Math.min(board.columns.length - 1, i + 1));
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-ink-50">
@@ -58,18 +67,18 @@ export function Board() {
             <span>Spark Agency</span>
             <I.ChevR size={12} className="text-ink-300" />
           </div>
-          <AvatarStack ids={TEAM.map((t) => t.id)} size={28} max={5} />
+          <AvatarStack members={members} size={28} max={5} />
         </div>
         <div className="flex items-center justify-between flex-wrap gap-3 mt-2">
           <div className="flex items-center gap-2 min-w-0">
             <h1 className="text-[22px] font-bold tracking-tight">
-              Client Projects
+              {board.name}
             </h1>
             <button className="p-1 text-ink-400 hover:text-ink-700 rounded">
               <I.Pencil size={15} />
             </button>
             <span className="text-[11px] text-ink-500 font-medium bg-ink-100 rounded px-1.5 py-0.5 ml-1">
-              {ALL_CARDS.length} cards
+              {totalCards} cards
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -102,7 +111,7 @@ export function Board() {
           <Workspace name="Spark Agency" size={22} color="#4F46E5" />
           <div>
             <div className="text-[13px] font-semibold leading-tight">
-              Client Projects
+              {board.name}
             </div>
             <div className="text-[10.5px] text-ink-500 leading-tight">
               Spark Agency
@@ -120,13 +129,8 @@ export function Board() {
           className="flex gap-4 p-5 h-full"
           style={{ minWidth: "max-content" }}
         >
-          {COLUMNS.map((col) => (
-            <KanbanColumn
-              key={col.id}
-              col={col}
-              cards={ALL_CARDS.filter((c) => c.column === col.id)}
-              onOpen={setOpenCardId}
-            />
+          {board.columns.map((col) => (
+            <KanbanColumn key={col.id} col={col} onOpen={setOpenCardId} />
           ))}
           <button className="w-[200px] flex-shrink-0 self-start text-left text-[12px] text-ink-500 hover:text-ink-800 hover:bg-white border border-dashed border-ink-300 rounded-xl px-3 py-3 transition flex items-center gap-1.5">
             <I.Plus size={14} /> Add another column
@@ -150,19 +154,21 @@ export function Board() {
           </button>
           <div className="flex-1 text-center">
             <div className="text-[15px] font-bold tracking-tight inline-flex items-center gap-2 justify-center">
-              <span
-                className="w-2 h-2 rounded-full"
-                style={{ background: COLUMN_TINTS[mobileCol.id] }}
-              />
-              {mobileCol.name}
+              {mobileCol && (
+                <span
+                  className="w-2 h-2 rounded-full"
+                  style={{ background: columnTint(mobileCol.name) }}
+                />
+              )}
+              {mobileCol?.name ?? "—"}
               <span className="text-[10.5px] font-semibold text-ink-500 bg-ink-100 rounded-md px-1.5 py-0.5">
                 {mobileCards.length}
               </span>
             </div>
             <div className="flex items-center justify-center gap-1 mt-1">
-              {COLUMNS.map((_, i) => (
+              {board.columns.map((c, i) => (
                 <span
-                  key={i}
+                  key={c.id}
                   className={`h-1 rounded-full transition-all ${
                     i === colIdx ? "w-5 bg-indigo-600" : "w-1 bg-ink-300"
                   }`}
@@ -172,9 +178,9 @@ export function Board() {
           </div>
           <button
             onClick={goNext}
-            disabled={colIdx === COLUMNS.length - 1}
+            disabled={colIdx === board.columns.length - 1}
             className={`w-9 h-9 rounded-full flex items-center justify-center ${
-              colIdx === COLUMNS.length - 1
+              colIdx === board.columns.length - 1
                 ? "text-ink-300 bg-ink-100"
                 : "text-ink-700 bg-ink-100 hover:bg-ink-200"
             }`}
@@ -188,7 +194,7 @@ export function Board() {
           ))}
           {mobileCards.length === 0 && (
             <div className="text-center text-[12px] text-ink-400 py-12">
-              No cards in {mobileCol.name}.
+              No cards in {mobileCol?.name ?? "this column"}.
             </div>
           )}
         </div>
