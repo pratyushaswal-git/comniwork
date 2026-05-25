@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { I } from "@/components/icons";
 import { AvatarStack } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
+import { apiPost } from "@/lib/api-client";
 import type { BoardWithData } from "@/lib/data/boards";
 import { columnTint, type UserLite } from "@/lib/data/view-models";
 import { CardModal } from "./CardModal";
@@ -40,7 +42,43 @@ interface BoardProps {
 }
 
 export function Board({ board, members }: BoardProps) {
+  const router = useRouter();
   const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const [addingCol, setAddingCol] = useState(false);
+  const [addingCardColId, setAddingCardColId] = useState<string | null>(null);
+
+  async function handleAddColumn() {
+    if (addingCol) return;
+    const name = window.prompt("Column name")?.trim();
+    if (!name) return;
+    setAddingCol(true);
+    const res = await apiPost("/api/columns", { boardId: board.id, name });
+    setAddingCol(false);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  async function handleAddCard(columnId: string) {
+    if (addingCardColId) return;
+    const title = window.prompt("Card title")?.trim();
+    if (!title) return;
+    setAddingCardColId(columnId);
+    const res = await apiPost("/api/cards", { columnId, title });
+    setAddingCardColId(null);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  function handleMobileAddCard() {
+    const col = board.columns[mobileColIdx];
+    if (col) void handleAddCard(col.id);
+  }
   const inProgressIdx = board.columns.findIndex(
     (c) => c.name === "In Progress",
   );
@@ -86,8 +124,13 @@ export function Board({ board, members }: BoardProps) {
               <I.Search size={16} />
             </button>
             <div className="w-px h-5 bg-ink-200" />
-            <button className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-700 bg-white border border-ink-200 hover:bg-ink-50 rounded-md px-2.5 py-1.5">
-              <I.Plus size={14} /> Add Column
+            <button
+              type="button"
+              onClick={handleAddColumn}
+              disabled={addingCol}
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-700 bg-white border border-ink-200 hover:bg-ink-50 disabled:opacity-60 rounded-md px-2.5 py-1.5"
+            >
+              <I.Plus size={14} /> {addingCol ? "Adding…" : "Add Column"}
             </button>
           </div>
         </div>
@@ -130,10 +173,21 @@ export function Board({ board, members }: BoardProps) {
           style={{ minWidth: "max-content" }}
         >
           {board.columns.map((col) => (
-            <KanbanColumn key={col.id} col={col} onOpen={setOpenCardId} />
+            <KanbanColumn
+              key={col.id}
+              col={col}
+              onOpen={setOpenCardId}
+              onAddCard={handleAddCard}
+              adding={addingCardColId === col.id}
+            />
           ))}
-          <button className="w-[200px] flex-shrink-0 self-start text-left text-[12px] text-ink-500 hover:text-ink-800 hover:bg-white border border-dashed border-ink-300 rounded-xl px-3 py-3 transition flex items-center gap-1.5">
-            <I.Plus size={14} /> Add another column
+          <button
+            type="button"
+            onClick={handleAddColumn}
+            disabled={addingCol}
+            className="w-[200px] flex-shrink-0 self-start text-left text-[12px] text-ink-500 hover:text-ink-800 hover:bg-white border border-dashed border-ink-300 rounded-xl px-3 py-3 transition flex items-center gap-1.5 disabled:opacity-60"
+          >
+            <I.Plus size={14} /> {addingCol ? "Adding…" : "Add another column"}
           </button>
         </div>
       </div>
@@ -201,7 +255,12 @@ export function Board({ board, members }: BoardProps) {
       </div>
 
       {/* Mobile FAB */}
-      <button className="md:hidden fixed right-5 bottom-[76px] w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-modal z-20">
+      <button
+        type="button"
+        onClick={handleMobileAddCard}
+        disabled={addingCardColId !== null}
+        className="md:hidden fixed right-5 bottom-[76px] w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white flex items-center justify-center shadow-modal z-20"
+      >
         <I.Plus size={22} strokeWidth={2.4} />
       </button>
 

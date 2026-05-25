@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
+import { useState } from "react";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
 import { Wordmark } from "@/components/ui/Wordmark";
+import { apiPost } from "@/lib/api-client";
 import type { WorkspaceLite } from "@/lib/data/workspaces";
 import { avatarColor } from "@/lib/utils";
 import type { ChromeUser } from "@/types";
@@ -22,6 +24,23 @@ export function Sidebar({
   onNotifClick: () => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [creatingWs, setCreatingWs] = useState(false);
+
+  async function handleNewWorkspace() {
+    if (creatingWs) return;
+    const name = window.prompt("Workspace name")?.trim();
+    if (!name) return;
+    setCreatingWs(true);
+    const res = await apiPost<{ slug: string }>("/api/workspaces", { name });
+    setCreatingWs(false);
+    if (res.error || !res.data) {
+      window.alert(res.error ?? "Failed to create workspace.");
+      return;
+    }
+    router.push(`/${res.data.slug}/boards`);
+    router.refresh();
+  }
   const slugFromPath = pathname.split("/")[1];
   const activeWorkspace =
     workspaces.find((w) => w.slug === slugFromPath) ?? workspaces[0] ?? null;
@@ -123,11 +142,18 @@ export function Sidebar({
                 </Link>
               );
             })}
-            <button className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-indigo-300 hover:text-white hover:bg-white/5 cursor-pointer">
+            <button
+              type="button"
+              onClick={handleNewWorkspace}
+              disabled={creatingWs}
+              className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-indigo-300 hover:text-white hover:bg-white/5 cursor-pointer disabled:opacity-60"
+            >
               <div className="w-[22px] h-[22px] rounded-md border border-dashed border-indigo-400/40 flex items-center justify-center">
                 <I.PlusSm />
               </div>
-              <span className="text-sm">New Workspace</span>
+              <span className="text-sm">
+                {creatingWs ? "Creating…" : "New Workspace"}
+              </span>
             </button>
           </div>
         </div>

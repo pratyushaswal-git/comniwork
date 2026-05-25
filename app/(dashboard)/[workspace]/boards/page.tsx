@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { NewBoardButton } from "@/components/actions/NewBoardButton";
 import { I } from "@/components/icons";
 import { Workspace } from "@/components/ui/Workspace";
 import { getCurrentUser } from "@/lib/auth";
@@ -35,9 +36,7 @@ export default async function BoardsListPage({
               workspace
             </p>
           </div>
-          <button className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg px-3.5 py-2 shadow-card">
-            <I.Plus size={16} /> New Board
-          </button>
+          <NewBoardButton workspaceId={ws.id} workspaceSlug={ws.slug} />
         </div>
 
         {boards.length === 0 ? (

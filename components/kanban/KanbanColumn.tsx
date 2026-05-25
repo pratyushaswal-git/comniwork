@@ -6,9 +6,16 @@ import { KanbanCard } from "./KanbanCard";
 interface KanbanColumnProps {
   col: BoardColumnWithCards;
   onOpen: (id: string) => void;
+  onAddCard: (columnId: string) => void;
+  adding: boolean;
 }
 
-export function KanbanColumn({ col, onOpen }: KanbanColumnProps) {
+export function KanbanColumn({
+  col,
+  onOpen,
+  onAddCard,
+  adding,
+}: KanbanColumnProps) {
   return (
     <div className="w-[296px] flex-shrink-0 flex flex-col bg-ink-100/70 rounded-xl border border-ink-200/80">
       <div className="flex items-center gap-2 px-3 py-3">
@@ -23,10 +30,18 @@ export function KanbanColumn({ col, onOpen }: KanbanColumnProps) {
           {col.cards.length}
         </span>
         <div className="ml-auto flex items-center gap-0.5">
-          <button className="p-1 text-ink-400 hover:text-ink-700 hover:bg-white/80 rounded">
+          <button
+            type="button"
+            onClick={() => onAddCard(col.id)}
+            disabled={adding}
+            className="p-1 text-ink-400 hover:text-ink-700 hover:bg-white/80 rounded disabled:opacity-60"
+          >
             <I.PlusSm />
           </button>
-          <button className="p-1 text-ink-400 hover:text-ink-700 hover:bg-white/80 rounded">
+          <button
+            type="button"
+            className="p-1 text-ink-400 hover:text-ink-700 hover:bg-white/80 rounded"
+          >
             <I.Dots size={14} />
           </button>
         </div>
@@ -35,8 +50,13 @@ export function KanbanColumn({ col, onOpen }: KanbanColumnProps) {
         {col.cards.map((c) => (
           <KanbanCard key={c.id} card={c} onOpen={onOpen} />
         ))}
-        <button className="w-full text-left text-[12px] text-ink-500 hover:text-indigo-600 hover:bg-white rounded-md px-2 py-1.5 transition flex items-center gap-1.5">
-          <I.PlusSm /> Add a card
+        <button
+          type="button"
+          onClick={() => onAddCard(col.id)}
+          disabled={adding}
+          className="w-full text-left text-[12px] text-ink-500 hover:text-indigo-600 hover:bg-white rounded-md px-2 py-1.5 transition flex items-center gap-1.5 disabled:opacity-60"
+        >
+          <I.PlusSm /> {adding ? "Adding…" : "Add a card"}
         </button>
       </div>
     </div>
