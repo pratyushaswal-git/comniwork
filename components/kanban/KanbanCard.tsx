@@ -1,3 +1,7 @@
+"use client";
+
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { I } from "@/components/icons";
 import { AvatarStack } from "@/components/ui/Avatar";
 import { DueDate } from "@/components/ui/DueDate";
@@ -8,14 +12,15 @@ import type { CardView } from "@/lib/data/view-models";
 interface KanbanCardProps {
   card: CardView;
   onOpen: (id: string) => void;
+  // When true, the card is rendered as a static preview (e.g. inside a
+  // DragOverlay) and is non-interactive.
+  preview?: boolean;
 }
 
-export function KanbanCard({ card, onOpen }: KanbanCardProps) {
+// Visual body of a kanban card. Shared between Static and Sortable variants.
+function CardBody({ card }: { card: CardView }) {
   return (
-    <div
-      onClick={() => onOpen(card.id)}
-      className="kcard bg-white rounded-lg border border-ink-200 p-3 shadow-card cursor-pointer relative"
-    >
+    <>
       {card.isRecurring && (
         <div
           className="absolute top-2 right-2 text-ink-400"
@@ -83,6 +88,52 @@ export function KanbanCard({ card, onOpen }: KanbanCardProps) {
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+// Static, non-draggable kanban card. Used on the server (SSR) and for the
+// drag-overlay preview. No dnd-kit hooks → no hydration ID mismatch.
+export function KanbanCard({ card, onOpen, preview = false }: KanbanCardProps) {
+  return (
+    <div
+      onClick={() => !preview && onOpen(card.id)}
+      className={`kcard bg-white rounded-lg border border-ink-200 p-3 shadow-card relative ${
+        preview ? "cursor-grabbing shadow-modal" : "cursor-pointer"
+      }`}
+    >
+      <CardBody card={card} />
+    </div>
+  );
+}
+
+// Draggable variant — wires up dnd-kit's useSortable. Used by Board after
+// `mounted` flips so SSR never registers a sortable item.
+export function SortableKanbanCard({
+  card,
+  onOpen,
+}: Omit<KanbanCardProps, "preview">) {
+  const sortable = useSortable({
+    id: card.id,
+    data: { type: "card", cardId: card.id, columnId: card.columnId },
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(sortable.transform),
+    transition: sortable.transition,
+    opacity: sortable.isDragging ? 0.4 : 1,
+  };
+
+  return (
+    <div
+      ref={sortable.setNodeRef}
+      style={style}
+      {...sortable.attributes}
+      {...sortable.listeners}
+      onClick={() => onOpen(card.id)}
+      className="kcard bg-white rounded-lg border border-ink-200 p-3 shadow-card relative cursor-pointer"
+    >
+      <CardBody card={card} />
     </div>
   );
 }

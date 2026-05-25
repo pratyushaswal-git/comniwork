@@ -93,6 +93,27 @@ export async function updateCard(id: string, opts: CardUpdate) {
   return prisma.card.update({ where: { id }, data: opts });
 }
 
+// Reorder one or more columns at once. Each entry's `cardIds` is the full
+// new ordering for that column — positions are re-packed 0..N-1 and any
+// card's `columnId` is updated to match its destination column.
+export interface ReorderColumnInput {
+  columnId: string;
+  cardIds: string[];
+}
+
+export async function reorderCards(columns: ReorderColumnInput[]) {
+  const updates = columns.flatMap((col) =>
+    col.cardIds.map((cardId, position) =>
+      prisma.card.update({
+        where: { id: cardId },
+        data: { columnId: col.columnId, position },
+      }),
+    ),
+  );
+  if (updates.length === 0) return;
+  await prisma.$transaction(updates);
+}
+
 // Manual cascade — Comniwork's schema doesn't (yet) declare onDelete: Cascade,
 // so we tear children down explicitly inside a single transaction.
 export async function deleteCard(id: string) {
