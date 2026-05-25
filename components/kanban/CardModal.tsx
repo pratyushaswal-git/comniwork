@@ -18,11 +18,24 @@ import { Toggle } from "@/components/ui/Toggle";
 import { Workspace } from "@/components/ui/Workspace";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api-client";
 import type {
+  ActivityView,
   CardDetail,
   ChecklistItemView,
   ChecklistView,
 } from "@/lib/data/cards";
+import type { LabelView } from "@/lib/data/view-models";
 import type { Priority } from "@/types";
+
+const LABEL_PALETTE = [
+  "#4F46E5",
+  "#3B82F6",
+  "#10B981",
+  "#F59E0B",
+  "#F43F5E",
+  "#8B5CF6",
+  "#0EA5E9",
+  "#64748B",
+];
 
 interface CardModalProps {
   cardId: string;
@@ -294,6 +307,14 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
             onChanged={refetch}
             progress={checklistProgress}
           />
+
+          {/* Activity */}
+          <section className="mt-7">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-500 mb-3">
+              Activity
+            </h3>
+            <ActivityFeed activities={detail.activities} />
+          </section>
         </div>
       </div>
 
@@ -392,15 +413,20 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
             </select>
           </DetailRow>
 
-          {detail.labels.length > 0 && (
-            <DetailRow label="Labels">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {detail.labels.map((l) => (
-                  <LabelPill key={l.id} label={l} />
-                ))}
-              </div>
-            </DetailRow>
-          )}
+          <DetailRow label="Labels">
+            <LabelsEditor
+              labels={detail.labels}
+              availableLabels={detail.availableLabels}
+              workspaceId={detail.workspaceId}
+              onChange={(ids) =>
+                patchCard({ labelIds: ids }, (d) => ({
+                  ...d,
+                  labels: d.availableLabels.filter((l) => ids.includes(l.id)),
+                }))
+              }
+              onWorkspaceLabelsChanged={refetch}
+            />
+          </DetailRow>
 
           <DetailRow label="Recurring">
             <div className="bg-white border border-ink-200 rounded-md p-2.5">
@@ -603,6 +629,227 @@ function AssigneesEditor({
       )}
     </div>
   );
+}
+
+// ——— Labels editor ———
+function LabelsEditor({
+  labels,
+  availableLabels,
+  workspaceId,
+  onChange,
+  onWorkspaceLabelsChanged,
+}: {
+  labels: LabelView[];
+  availableLabels: LabelView[];
+  workspaceId: string;
+  onChange: (ids: string[]) => void;
+  onWorkspaceLabelsChanged: () => Promise<CardDetail | null>;
+}) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newColor, setNewColor] = useState(LABEL_PALETTE[0]);
+  const [busy, setBusy] = useState(false);
+  const attachedIds = new Set(labels.map((l) => l.id));
+
+  function toggle(id: string) {
+    const next = attachedIds.has(id)
+      ? labels.filter((l) => l.id !== id).map((l) => l.id)
+      : [...labels.map((l) => l.id), id];
+    onChange(next);
+  }
+
+  async function createNew() {
+    const name = newName.trim();
+    if (!name || busy) return;
+    setBusy(true);
+    const res = await apiPost<{ id: string }>("/api/labels", {
+      workspaceId,
+      name,
+      color: newColor,
+    });
+    setBusy(false);
+    if (res.error || !res.data) {
+      window.alert(res.error ?? "Failed to create label.");
+      return;
+    }
+    setNewName("");
+    const refreshed = await onWorkspaceLabelsChanged();
+    // Auto-attach the new label to this card.
+    if (refreshed) onChange([...labels.map((l) => l.id), res.data.id]);
+  }
+
+  async function deleteLabel(id: string) {
+    if (
+      !window.confirm(
+        "Delete this label across the workspace? It will be removed from every card.",
+      )
+    ) {
+      return;
+    }
+    const res = await apiDelete(`/api/labels/${id}`);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    await onWorkspaceLabelsChanged();
+  }
+
+  return (
+    <div className="relative">
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {labels.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            onClick={() => toggle(l.id)}
+            title="Click to remove"
+            className="hover:opacity-70 transition"
+          >
+            <LabelPill label={l} />
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setPickerOpen((v) => !v)}
+          className="text-[10px] font-medium text-ink-500 hover:text-indigo-600 border border-dashed border-ink-300 rounded px-1.5 py-[3px]"
+        >
+          + Add label
+        </button>
+      </div>
+
+      {pickerOpen && (
+        <div className="absolute z-10 mt-1 bg-white border border-ink-200 rounded-lg shadow-modal w-[260px] max-h-[280px] overflow-y-auto p-2">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500 px-1 pb-1">
+            Workspace labels
+          </div>
+          {availableLabels.length === 0 && (
+            <div className="text-[11px] text-ink-400 px-1 py-2">
+              No labels yet.
+            </div>
+          )}
+          {availableLabels.map((l) => {
+            const attached = attachedIds.has(l.id);
+            return (
+              <div
+                key={l.id}
+                className="group flex items-center gap-2 px-1 py-1 rounded hover:bg-ink-50"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggle(l.id)}
+                  className="flex items-center gap-2 flex-1 text-left"
+                >
+                  <span
+                    className="w-3 h-3 rounded"
+                    style={{ background: l.color }}
+                  />
+                  <span className="text-[12.5px] text-ink-800 flex-1">
+                    {l.name}
+                  </span>
+                  {attached && (
+                    <I.Check size={12} className="text-indigo-600" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void deleteLabel(l.id)}
+                  className="opacity-0 group-hover:opacity-100 p-0.5 text-ink-400 hover:text-rose-500"
+                  title="Delete label"
+                >
+                  <I.X size={11} />
+                </button>
+              </div>
+            );
+          })}
+
+          <div className="mt-2 pt-2 border-t border-ink-100">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500 px-1 pb-1">
+              New label
+            </div>
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void createNew();
+                }
+              }}
+              placeholder="Label name…"
+              className="w-full text-[12px] bg-ink-50 focus:bg-white border border-ink-200 focus:border-indigo-600 rounded px-2 py-1 outline-none"
+            />
+            <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+              {LABEL_PALETTE.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setNewColor(c)}
+                  className={`w-5 h-5 rounded border-2 ${
+                    newColor === c ? "border-ink-700" : "border-transparent"
+                  }`}
+                  style={{ background: c }}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={createNew}
+              disabled={!newName.trim() || busy}
+              className="mt-2 w-full text-[11px] font-semibold bg-indigo-600 text-white rounded px-2 py-1 hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {busy ? "Creating…" : "Create + attach"}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(false)}
+            className="w-full text-[11px] text-ink-500 hover:text-indigo-600 py-1 mt-1 border-t border-ink-100"
+          >
+            Done
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ——— Activity feed ———
+function ActivityFeed({ activities }: { activities: ActivityView[] }) {
+  if (activities.length === 0) {
+    return (
+      <div className="text-[12px] text-ink-400 italic">No activity yet.</div>
+    );
+  }
+  return (
+    <ul className="space-y-2.5">
+      {activities.map((a) => (
+        <li key={a.id} className="flex gap-3 text-[13px]">
+          <Avatar member={a.user} size={22} />
+          <div className="text-ink-700">
+            <strong className="font-semibold">{a.user.name}</strong>{" "}
+            <span>{a.action}</span>
+            <span className="text-ink-400 ml-2 text-[11px]">
+              {timeAgo(a.createdAt)}
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function timeAgo(iso: string): string {
+  const then = new Date(iso).getTime();
+  const now = Date.now();
+  const s = Math.max(0, Math.floor((now - then) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString();
 }
 
 // ——— Checklists section ———

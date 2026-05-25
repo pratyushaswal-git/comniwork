@@ -98,6 +98,20 @@ export async function canEditChecklist(
   return cl !== null;
 }
 
+export async function canEditLabel(
+  userId: string,
+  labelId: string,
+): Promise<boolean> {
+  const l = await prisma.label.findFirst({
+    where: {
+      id: labelId,
+      workspace: { members: { some: { userId } } },
+    },
+    select: { id: true },
+  });
+  return l !== null;
+}
+
 export async function canEditChecklistItem(
   userId: string,
   itemId: string,

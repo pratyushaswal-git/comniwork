@@ -129,6 +129,13 @@ export async function setCardAssignees(cardId: string, userIds: string[]) {
 
 // ——— Detail query ———
 
+export interface ActivityView {
+  id: string;
+  action: string;
+  createdAt: string;
+  user: UserLite;
+}
+
 export interface ChecklistItemView {
   id: string;
   text: string;
@@ -168,10 +175,12 @@ export interface CardDetail {
   assignees: UserLite[];
   labels: LabelView[];
   checklists: ChecklistView[];
+  activities: ActivityView[];
   createdAt: string; // ISO
   // Pickers
   members: UserLite[];
   availableColumns: CardColumnOption[];
+  availableLabels: LabelView[];
 }
 
 export async function getCardDetail(
@@ -207,15 +216,26 @@ export async function getCardDetail(
           items: { orderBy: { position: "asc" } },
         },
       },
+      activities: {
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        include: { user: true },
+      },
     },
   });
   if (!card) return null;
 
-  const wsMembers = await prisma.workspaceMember.findMany({
-    where: { workspaceId: card.column.board.workspace.id },
-    include: { user: true },
-    orderBy: { joinedAt: "asc" },
-  });
+  const [wsMembers, wsLabels] = await Promise.all([
+    prisma.workspaceMember.findMany({
+      where: { workspaceId: card.column.board.workspace.id },
+      include: { user: true },
+      orderBy: { joinedAt: "asc" },
+    }),
+    prisma.label.findMany({
+      where: { workspaceId: card.column.board.workspace.id },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   return {
     id: card.id,
@@ -250,11 +270,22 @@ export async function getCardDetail(
         position: it.position,
       })),
     })),
+    activities: card.activities.map((a) => ({
+      id: a.id,
+      action: a.action,
+      createdAt: a.createdAt.toISOString(),
+      user: toUserLite(a.user),
+    })),
     createdAt: card.createdAt.toISOString(),
     members: wsMembers.map((m) => toUserLite(m.user)),
     availableColumns: card.column.board.columns.map((c) => ({
       id: c.id,
       name: c.name,
+    })),
+    availableLabels: wsLabels.map((l) => ({
+      id: l.id,
+      name: l.name,
+      color: l.color,
     })),
   };
 }

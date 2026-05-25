@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { fail, forbidden, ok, serverError, unauthorized } from "@/lib/api";
 import { canEditColumn, getCurrentUser } from "@/lib/auth";
+import { logActivity } from "@/lib/data/activity";
 import { createCard } from "@/lib/data/cards";
 import type { Priority } from "@/types";
 
@@ -41,6 +42,11 @@ export async function POST(req: NextRequest) {
       priority,
       dueDate,
       assigneeIds,
+    });
+    await logActivity({
+      cardId: card.id,
+      userId: user.id,
+      action: `created this card`,
     });
     return ok(card);
   } catch (e) {

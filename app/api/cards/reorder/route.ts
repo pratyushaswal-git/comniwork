@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
 import { fail, forbidden, ok, serverError, unauthorized } from "@/lib/api";
 import { canEditColumn, getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { logActivity } from "@/lib/data/activity";
 import {
   reorderCards,
   type ReorderColumnInput,
@@ -35,7 +37,42 @@ export async function POST(req: NextRequest) {
       if (!ok2) return forbidden();
     }
 
+    // Snapshot pre-write columnIds so we can log cross-column moves.
+    const allCardIds = columns.flatMap((c) => c.cardIds);
+    const before = allCardIds.length
+      ? await prisma.card.findMany({
+          where: { id: { in: allCardIds } },
+          select: { id: true, columnId: true },
+        })
+      : [];
+    const beforeColMap = new Map(before.map((c) => [c.id, c.columnId]));
+    const destColNames = new Map<string, string>();
+    if (columns.length) {
+      const colRows = await prisma.column.findMany({
+        where: { id: { in: columns.map((c) => c.columnId) } },
+        select: { id: true, name: true },
+      });
+      for (const r of colRows) destColNames.set(r.id, r.name);
+    }
+
     await reorderCards(columns);
+
+    // Log cross-column moves.
+    for (const c of columns) {
+      for (const cardId of c.cardIds) {
+        const prevCol = beforeColMap.get(cardId);
+        if (prevCol && prevCol !== c.columnId) {
+          await logActivity({
+            cardId,
+            userId: user.id,
+            action: `moved this to "${
+              destColNames.get(c.columnId) ?? "another column"
+            }"`,
+          });
+        }
+      }
+    }
+
     return ok({ updated: columns.reduce((s, c) => s + c.cardIds.length, 0) });
   } catch (e) {
     return serverError(e);
