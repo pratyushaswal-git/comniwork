@@ -38,3 +38,46 @@ export async function isWorkspaceMember(
   });
   return member !== null;
 }
+
+// Convenience access checks for entities nested under a workspace.
+export async function canEditBoard(
+  userId: string,
+  boardId: string,
+): Promise<boolean> {
+  const b = await prisma.board.findFirst({
+    where: {
+      id: boardId,
+      workspace: { members: { some: { userId } } },
+    },
+    select: { id: true },
+  });
+  return b !== null;
+}
+
+export async function canEditColumn(
+  userId: string,
+  columnId: string,
+): Promise<boolean> {
+  const c = await prisma.column.findFirst({
+    where: {
+      id: columnId,
+      board: { workspace: { members: { some: { userId } } } },
+    },
+    select: { id: true },
+  });
+  return c !== null;
+}
+
+export async function canEditCard(
+  userId: string,
+  cardId: string,
+): Promise<boolean> {
+  const c = await prisma.card.findFirst({
+    where: {
+      id: cardId,
+      column: { board: { workspace: { members: { some: { userId } } } } },
+    },
+    select: { id: true },
+  });
+  return c !== null;
+}

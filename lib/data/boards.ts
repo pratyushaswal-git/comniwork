@@ -91,3 +91,38 @@ export async function getBoardWithData(
     })),
   };
 }
+
+// ——— Mutations ———
+
+const DEFAULT_COLUMNS = ["Backlog", "To Do", "In Progress", "Review", "Done"];
+
+export async function createBoard(opts: {
+  workspaceId: string;
+  name: string;
+  description?: string | null;
+}) {
+  const last = await prisma.board.findFirst({
+    where: { workspaceId: opts.workspaceId },
+    orderBy: { position: "desc" },
+    select: { position: true },
+  });
+  const position = (last?.position ?? -1) + 1;
+  return prisma.board.create({
+    data: {
+      name: opts.name,
+      description: opts.description ?? null,
+      position,
+      workspaceId: opts.workspaceId,
+      columns: {
+        create: DEFAULT_COLUMNS.map((name, i) => ({ name, position: i })),
+      },
+    },
+  });
+}
+
+export async function updateBoard(
+  id: string,
+  opts: { name?: string; description?: string | null },
+) {
+  return prisma.board.update({ where: { id }, data: opts });
+}

@@ -1,0 +1,49 @@
+import type { NextRequest } from "next/server";
+import { fail, forbidden, ok, serverError, unauthorized } from "@/lib/api";
+import { canEditColumn, getCurrentUser } from "@/lib/auth";
+import { createCard } from "@/lib/data/cards";
+import type { Priority } from "@/types";
+
+const ALLOWED_PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) return unauthorized();
+    const body = await req.json().catch(() => ({}));
+    const columnId = typeof body.columnId === "string" ? body.columnId : "";
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    if (!columnId || !title) {
+      return fail("columnId and title are required.");
+    }
+    const allowed = await canEditColumn(user.id, columnId);
+    if (!allowed) return forbidden();
+
+    const priority: Priority | undefined =
+      typeof body.priority === "string" &&
+      ALLOWED_PRIORITIES.includes(body.priority as Priority)
+        ? (body.priority as Priority)
+        : undefined;
+    const description =
+      typeof body.description === "string" ? body.description : null;
+    const dueDate =
+      typeof body.dueDate === "string" && body.dueDate
+        ? new Date(body.dueDate)
+        : null;
+    const assigneeIds = Array.isArray(body.assigneeIds)
+      ? body.assigneeIds.filter((s: unknown): s is string => typeof s === "string")
+      : undefined;
+
+    const card = await createCard({
+      columnId,
+      title,
+      description,
+      priority,
+      dueDate,
+      assigneeIds,
+    });
+    return ok(card);
+  } catch (e) {
+    return serverError(e);
+  }
+}
