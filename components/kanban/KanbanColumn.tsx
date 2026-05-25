@@ -3,8 +3,11 @@
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
+  useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import type { HTMLAttributes, ReactNode } from "react";
 import { I } from "@/components/icons";
 import type { BoardColumnWithCards } from "@/lib/data/boards";
 import { columnTint } from "@/lib/data/view-models";
@@ -15,8 +18,9 @@ interface KanbanColumnProps {
   onOpen: (id: string) => void;
   onAddCard: (columnId: string) => void;
   adding: boolean;
-  // When true, wires up dnd-kit (sortable cards + droppable column). Off
-  // during SSR + first paint to avoid hydration ID mismatches.
+  // When true, wires up dnd-kit (sortable cards + droppable column +
+  // sortable column for column reordering). Off during SSR / first paint
+  // to avoid hydration ID mismatches.
   interactive: boolean;
 }
 
@@ -72,18 +76,46 @@ function SortableKanbanColumnInner({
   onAddCard,
   adding,
 }: InnerProps) {
-  const { setNodeRef, isOver } = useDroppable({
+  // The column is itself a sortable item (for column reorder). Its sortable
+  // id is the column id; dragData.type === 'column' lets handleDragEnd
+  // distinguish from card drags.
+  const sortable = useSortable({
+    id: col.id,
+    data: { type: "column", columnId: col.id },
+  });
+
+  // Separate droppable for "drop a card into this column" — its id is
+  // prefixed so it never collides with the column's own sortable id (cards
+  // also drop *onto* the sortable column itself; this droppable adds an
+  // explicit empty-area target so dropping below the last card still works).
+  const cardDrop = useDroppable({
     id: `col:${col.id}`,
     data: { type: "column", columnId: col.id },
   });
+
+  const style = {
+    transform: CSS.Transform.toString(sortable.transform),
+    transition: sortable.transition,
+    opacity: sortable.isDragging ? 0.4 : 1,
+  };
+
   const cardIds = col.cards.map((c) => c.id);
+
   return (
     <ColumnShell
       col={col}
-      isOver={isOver}
+      isOver={cardDrop.isOver}
       onAddCard={onAddCard}
       adding={adding}
-      dropRef={setNodeRef}
+      dropRef={(node) => {
+        sortable.setNodeRef(node);
+        cardDrop.setNodeRef(node);
+      }}
+      style={style}
+      headerDragProps={{
+        ...sortable.listeners,
+        ...sortable.attributes,
+      }}
     >
       <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
         {col.cards.map((c) => (
@@ -100,6 +132,8 @@ function ColumnShell({
   onAddCard,
   adding,
   dropRef,
+  style,
+  headerDragProps,
   children,
 }: {
   col: BoardColumnWithCards;
@@ -107,27 +141,39 @@ function ColumnShell({
   onAddCard: (columnId: string) => void;
   adding: boolean;
   dropRef?: (node: HTMLElement | null) => void;
-  children: React.ReactNode;
+  style?: React.CSSProperties;
+  // Spread onto the drag-handle area inside the header (the name+count
+  // region — NOT the +/⋯ buttons). Only present in the sortable variant.
+  headerDragProps?: HTMLAttributes<HTMLDivElement>;
+  children: ReactNode;
 }) {
   return (
     <div
       ref={dropRef}
+      style={style}
       className={`w-[296px] flex-shrink-0 flex flex-col bg-ink-100/70 rounded-xl border ${
         isOver ? "border-indigo-400 bg-indigo-50/60" : "border-ink-200/80"
       }`}
     >
       <div className="flex items-center gap-2 px-3 py-3">
-        <span
-          className="w-2 h-2 rounded-full"
-          style={{ background: columnTint(col.name, col.color) }}
-        />
-        <span className="text-[13px] font-semibold text-ink-800">
-          {col.name}
-        </span>
-        <span className="text-[11px] font-medium text-ink-500 bg-white border border-ink-200 rounded-md px-1.5 py-[1px]">
-          {col.cards.length}
-        </span>
-        <div className="ml-auto flex items-center gap-0.5">
+        <div
+          {...(headerDragProps ?? {})}
+          className={`flex items-center gap-2 flex-1 min-w-0 ${
+            headerDragProps ? "cursor-grab active:cursor-grabbing" : ""
+          }`}
+        >
+          <span
+            className="w-2 h-2 rounded-full flex-shrink-0"
+            style={{ background: columnTint(col.name, col.color) }}
+          />
+          <span className="text-[13px] font-semibold text-ink-800 truncate">
+            {col.name}
+          </span>
+          <span className="text-[11px] font-medium text-ink-500 bg-white border border-ink-200 rounded-md px-1.5 py-[1px] flex-shrink-0">
+            {col.cards.length}
+          </span>
+        </div>
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={() => onAddCard(col.id)}

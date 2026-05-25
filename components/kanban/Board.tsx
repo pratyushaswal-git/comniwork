@@ -16,6 +16,7 @@ import {
 import {
   SortableContext,
   arrayMove,
+  horizontalListSortingStrategy,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
@@ -84,6 +85,23 @@ function ConditionalSortableContext({
   );
 }
 
+function ConditionalHorizontalSortableContext({
+  enabled,
+  items,
+  children,
+}: {
+  enabled: boolean;
+  items: string[];
+  children: ReactNode;
+}) {
+  if (!enabled) return <>{children}</>;
+  return (
+    <SortableContext items={items} strategy={horizontalListSortingStrategy}>
+      {children}
+    </SortableContext>
+  );
+}
+
 function FilterChip({
   label,
   icon,
@@ -136,6 +154,9 @@ export function Board({ board, members }: BoardProps) {
 
   // The card currently being dragged — used for the DragOverlay preview.
   const [activeCard, setActiveCard] = useState<CardView | null>(null);
+  // The column currently being dragged — tracked so DragOverlay can suppress
+  // the floating-card preview during a column drag.
+  const [, setActiveColumnId] = useState<string | null>(null);
 
   // Render dnd-kit (which generates random aria-describedby IDs) only after
   // mount, so SSR's HTML and the hydrated tree don't differ.
@@ -192,33 +213,79 @@ export function Board({ board, members }: BoardProps) {
 
   function handleDragStart(e: DragStartEvent) {
     const id = String(e.active.id);
-    setActiveCard(cardLookup.get(id) ?? null);
+    const type = e.active.data.current?.type;
+    if (type === "column") {
+      setActiveCard(null);
+      setActiveColumnId(id);
+    } else {
+      setActiveColumnId(null);
+      setActiveCard(cardLookup.get(id) ?? null);
+    }
   }
 
   async function handleDragEnd(e: DragEndEvent) {
     setActiveCard(null);
+    setActiveColumnId(null);
     const { active, over } = e;
     if (!over) return;
     const activeId = String(active.id);
     const overId = String(over.id);
     if (activeId === overId) return;
 
+    // ——— Column reorder ———
+    if (active.data.current?.type === "column") {
+      const oldIndex = columns.findIndex((c) => c.id === activeId);
+      // The drop target during a column drag is another column's sortable id
+      // (a plain column id). It could also be the card-drop alias "col:X" —
+      // unwrap that just in case.
+      const overColId = overId.startsWith("col:")
+        ? overId.slice("col:".length)
+        : overId;
+      const newIndex = columns.findIndex((c) => c.id === overColId);
+      if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
+
+      const prevColumns = columns;
+      const nextColumns = arrayMove(columns, oldIndex, newIndex);
+      setColumns(nextColumns);
+
+      const res = await apiPost("/api/columns/reorder", {
+        boardId: board.id,
+        columnIds: nextColumns.map((c) => c.id),
+      });
+      if (res.error) {
+        setColumns(prevColumns);
+        window.alert(res.error);
+        return;
+      }
+      router.refresh();
+      return;
+    }
+
+    // ——— Card reorder (existing behavior) ———
     const sourceCol = findColumnByCardId(columns, activeId);
     if (!sourceCol) return;
 
-    // The drop target can be either a card (overId is a card id) or the
-    // column container itself (overId is "col:<columnId>").
+    // The drop target may be:
+    //  - a card id  → insert before that card
+    //  - "col:<id>" → the explicit empty-area droppable of a column (append)
+    //  - a plain column id → the column's own sortable handle (append)
     let destCol: BoardColumnWithCards | undefined;
     let destIndex: number;
     if (overId.startsWith("col:")) {
       const destColId = overId.slice("col:".length);
       destCol = columns.find((c) => c.id === destColId);
       if (!destCol) return;
-      destIndex = destCol.cards.length; // dropping on empty area → append
+      destIndex = destCol.cards.length;
     } else {
-      destCol = findColumnByCardId(columns, overId);
-      if (!destCol) return;
-      destIndex = destCol.cards.findIndex((c) => c.id === overId);
+      const overColMatch = columns.find((c) => c.id === overId);
+      if (overColMatch) {
+        destCol = overColMatch;
+        destIndex = destCol.cards.length;
+      } else {
+        destCol = findColumnByCardId(columns, overId);
+        if (!destCol) return;
+        destIndex = destCol.cards.findIndex((c) => c.id === overId);
+      }
     }
 
     const prevColumns = columns;
@@ -368,29 +435,35 @@ export function Board({ board, members }: BoardProps) {
       >
         {/* Desktop columns */}
         <div className="hidden md:flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
-          <div
-            className="flex gap-4 p-5 h-full"
-            style={{ minWidth: "max-content" }}
+          <ConditionalHorizontalSortableContext
+            enabled={mounted}
+            items={columns.map((c) => c.id)}
           >
-            {columns.map((col) => (
-              <KanbanColumn
-                key={col.id}
-                col={col}
-                onOpen={setOpenCardId}
-                onAddCard={handleAddCard}
-                adding={addingCardColId === col.id}
-                interactive={mounted}
-              />
-            ))}
-            <button
-              type="button"
-              onClick={handleAddColumn}
-              disabled={addingCol}
-              className="w-[200px] flex-shrink-0 self-start text-left text-[12px] text-ink-500 hover:text-ink-800 hover:bg-white border border-dashed border-ink-300 rounded-xl px-3 py-3 transition flex items-center gap-1.5 disabled:opacity-60"
+            <div
+              className="flex gap-4 p-5 h-full"
+              style={{ minWidth: "max-content" }}
             >
-              <I.Plus size={14} /> {addingCol ? "Adding…" : "Add another column"}
-            </button>
-          </div>
+              {columns.map((col) => (
+                <KanbanColumn
+                  key={col.id}
+                  col={col}
+                  onOpen={setOpenCardId}
+                  onAddCard={handleAddCard}
+                  adding={addingCardColId === col.id}
+                  interactive={mounted}
+                />
+              ))}
+              <button
+                type="button"
+                onClick={handleAddColumn}
+                disabled={addingCol}
+                className="w-[200px] flex-shrink-0 self-start text-left text-[12px] text-ink-500 hover:text-ink-800 hover:bg-white border border-dashed border-ink-300 rounded-xl px-3 py-3 transition flex items-center gap-1.5 disabled:opacity-60"
+              >
+                <I.Plus size={14} />{" "}
+                {addingCol ? "Adding…" : "Add another column"}
+              </button>
+            </div>
+          </ConditionalHorizontalSortableContext>
         </div>
 
         {/* Mobile single-column view (cards stay sortable within their column) */}

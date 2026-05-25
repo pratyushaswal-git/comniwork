@@ -27,3 +27,14 @@ export async function updateColumn(
 ) {
   return prisma.column.update({ where: { id }, data: opts });
 }
+
+// Re-pack column positions 0..N-1 in the given order. All columns must
+// belong to the same board (the API enforces that via canEditBoard).
+export async function reorderColumns(columnIds: string[]) {
+  if (columnIds.length === 0) return;
+  await prisma.$transaction(
+    columnIds.map((id, position) =>
+      prisma.column.update({ where: { id }, data: { position } }),
+    ),
+  );
+}
