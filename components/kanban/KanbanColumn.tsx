@@ -7,7 +7,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { HTMLAttributes, ReactNode } from "react";
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { I } from "@/components/icons";
 import type { BoardColumnWithCards } from "@/lib/data/boards";
 import { columnTint } from "@/lib/data/view-models";
@@ -17,6 +17,8 @@ interface KanbanColumnProps {
   col: BoardColumnWithCards;
   onOpen: (id: string) => void;
   onAddCard: (columnId: string) => void;
+  onRenameColumn: (columnId: string) => void;
+  onDeleteColumn: (columnId: string) => void;
   adding: boolean;
   // When true, wires up dnd-kit (sortable cards + droppable column +
   // sortable column for column reordering). Off during SSR / first paint
@@ -28,6 +30,8 @@ export function KanbanColumn({
   col,
   onOpen,
   onAddCard,
+  onRenameColumn,
+  onDeleteColumn,
   adding,
   interactive,
 }: KanbanColumnProps) {
@@ -36,6 +40,8 @@ export function KanbanColumn({
       col={col}
       onOpen={onOpen}
       onAddCard={onAddCard}
+      onRenameColumn={onRenameColumn}
+      onDeleteColumn={onDeleteColumn}
       adding={adding}
     />
   ) : (
@@ -43,6 +49,8 @@ export function KanbanColumn({
       col={col}
       onOpen={onOpen}
       onAddCard={onAddCard}
+      onRenameColumn={onRenameColumn}
+      onDeleteColumn={onDeleteColumn}
       adding={adding}
     />
   );
@@ -52,6 +60,8 @@ interface InnerProps {
   col: BoardColumnWithCards;
   onOpen: (id: string) => void;
   onAddCard: (columnId: string) => void;
+  onRenameColumn: (columnId: string) => void;
+  onDeleteColumn: (columnId: string) => void;
   adding: boolean;
 }
 
@@ -59,10 +69,19 @@ function StaticKanbanColumnInner({
   col,
   onOpen,
   onAddCard,
+  onRenameColumn,
+  onDeleteColumn,
   adding,
 }: InnerProps) {
   return (
-    <ColumnShell col={col} isOver={false} onAddCard={onAddCard} adding={adding}>
+    <ColumnShell
+      col={col}
+      isOver={false}
+      onAddCard={onAddCard}
+      onRenameColumn={onRenameColumn}
+      onDeleteColumn={onDeleteColumn}
+      adding={adding}
+    >
       {col.cards.map((c) => (
         <KanbanCard key={c.id} card={c} onOpen={onOpen} />
       ))}
@@ -74,6 +93,8 @@ function SortableKanbanColumnInner({
   col,
   onOpen,
   onAddCard,
+  onRenameColumn,
+  onDeleteColumn,
   adding,
 }: InnerProps) {
   // The column is itself a sortable item (for column reorder). Its sortable
@@ -106,6 +127,8 @@ function SortableKanbanColumnInner({
       col={col}
       isOver={cardDrop.isOver}
       onAddCard={onAddCard}
+      onRenameColumn={onRenameColumn}
+      onDeleteColumn={onDeleteColumn}
       adding={adding}
       dropRef={(node) => {
         sortable.setNodeRef(node);
@@ -130,6 +153,8 @@ function ColumnShell({
   col,
   isOver,
   onAddCard,
+  onRenameColumn,
+  onDeleteColumn,
   adding,
   dropRef,
   style,
@@ -139,6 +164,8 @@ function ColumnShell({
   col: BoardColumnWithCards;
   isOver: boolean;
   onAddCard: (columnId: string) => void;
+  onRenameColumn: (columnId: string) => void;
+  onDeleteColumn: (columnId: string) => void;
   adding: boolean;
   dropRef?: (node: HTMLElement | null) => void;
   style?: React.CSSProperties;
@@ -147,6 +174,24 @@ function ColumnShell({
   headerDragProps?: HTMLAttributes<HTMLDivElement>;
   children: ReactNode;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onPointer(e: MouseEvent) {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    window.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
   return (
     <div
       ref={dropRef}
@@ -173,21 +218,48 @@ function ColumnShell({
             {col.cards.length}
           </span>
         </div>
-        <div className="flex items-center gap-0.5">
+        <div ref={menuRef} className="flex items-center gap-0.5 relative">
           <button
             type="button"
             onClick={() => onAddCard(col.id)}
             disabled={adding}
             className="p-1 text-ink-400 hover:text-ink-700 hover:bg-white/80 rounded disabled:opacity-60"
+            aria-label="Add card"
           >
             <I.PlusSm />
           </button>
           <button
             type="button"
+            onClick={() => setMenuOpen((v) => !v)}
             className="p-1 text-ink-400 hover:text-ink-700 hover:bg-white/80 rounded"
+            aria-label="Column options"
           >
             <I.Dots size={14} />
           </button>
+          {menuOpen && (
+            <div className="absolute right-0 top-[calc(100%+4px)] z-20 w-44 bg-white border border-ink-200 rounded-lg shadow-modal overflow-hidden anim-drawer">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onRenameColumn(col.id);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] text-ink-700 hover:bg-ink-50 text-left"
+              >
+                <I.Pencil size={13} /> Rename column
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onDeleteColumn(col.id);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] text-rose-600 hover:bg-rose-50 text-left"
+              >
+                <I.Trash size={13} /> Delete column
+              </button>
+            </div>
+          )}
         </div>
       </div>
       <div className="px-2 pb-2 space-y-2 overflow-y-auto flex-1 min-h-[40px]">

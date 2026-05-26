@@ -32,20 +32,21 @@ export function TopBar({
         <Wordmark size="base" />
       </div>
 
-      {/* Search — desktop only */}
+      {/* Global search is not built yet — leave the bar as visual scaffold
+          so the header layout stays familiar, but disable the input so
+          users don't think it's broken. Per-section search (notes, cards)
+          lives inside each page. */}
       <div className="relative flex-1 max-w-xl hidden md:block">
         <I.Search
           size={16}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400"
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300"
         />
         <input
           type="text"
-          placeholder="Search cards, notes..."
-          className="w-full bg-ink-50 border border-transparent focus:border-indigo-600/50 focus:bg-white text-sm rounded-lg pl-9 pr-3 py-2 outline-none transition"
+          disabled
+          placeholder="Global search coming soon — use the search on each page for now"
+          className="w-full bg-ink-50 border border-transparent text-sm rounded-lg pl-9 pr-3 py-2 outline-none cursor-not-allowed text-ink-400 placeholder:text-ink-400"
         />
-        <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-ink-400 font-mono bg-white border border-ink-200 rounded px-1.5 py-0.5">
-          ⌘K
-        </kbd>
       </div>
 
       {/* Spacer pushes actions right on mobile (search is hidden there) */}

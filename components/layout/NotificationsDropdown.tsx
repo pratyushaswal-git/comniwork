@@ -142,21 +142,30 @@ export function NotificationsDropdown({
   ];
 
   return (
-    <div className="absolute inset-0 z-40" onClick={onClose}>
+    <div className="fixed inset-0 z-40" onClick={onClose}>
       <div className="absolute inset-0 bg-ink-900/30 backdrop-blur-[1px]" />
 
+      {/* Mobile: full-screen sheet. Desktop: anchored dropdown. */}
       <div
-        className="absolute top-2 right-3 md:right-6 anim-drawer"
+        className="absolute inset-0 md:inset-auto md:top-[68px] md:right-6 anim-drawer"
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="w-[440px] max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-panel border border-ink-200 overflow-hidden flex flex-col"
-          style={{ maxHeight: "calc(100dvh - 100px)" }}
+          className="w-full h-full md:w-[440px] md:h-auto md:max-w-[calc(100vw-1.5rem)] bg-white md:rounded-xl shadow-panel border-0 md:border border-ink-200 overflow-hidden flex flex-col"
+          style={{ maxHeight: "100dvh" }}
         >
           {/* Header */}
           <div className="px-4 pt-4 pb-3 border-b border-ink-100">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="md:hidden p-1 -ml-1 text-ink-500 hover:bg-ink-100 rounded-md"
+                  aria-label="Close"
+                >
+                  <I.ChevL size={18} />
+                </button>
                 <h2 className="text-[16px] font-bold tracking-tight">
                   Notifications
                 </h2>

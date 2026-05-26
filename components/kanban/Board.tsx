@@ -19,12 +19,20 @@ import {
   horizontalListSortingStrategy,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { I } from "@/components/icons";
-import { AvatarStack } from "@/components/ui/Avatar";
+import { Avatar, AvatarStack } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
-import { apiPost } from "@/lib/api-client";
+import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
+import { PRIO } from "@/lib/mock-data";
+import type { Priority } from "@/types";
 import type { BoardColumnWithCards, BoardWithData } from "@/lib/data/boards";
 import {
   columnTint,
@@ -104,27 +112,75 @@ function ConditionalHorizontalSortableContext({
 
 function FilterChip({
   label,
-  icon,
-  dot,
+  count,
+  open,
+  onToggle,
+  children,
 }: {
   label: string;
-  icon?: ReactNode;
-  dot?: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
 }) {
   return (
-    <button className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-700 bg-white border border-ink-200 hover:border-ink-300 rounded-md px-2.5 py-1.5 transition">
-      {dot && (
-        <span
-          className="w-1.5 h-1.5 rounded-full"
-          style={{ background: dot }}
-        />
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onToggle}
+        className={`inline-flex items-center gap-1.5 text-[12px] font-medium border rounded-md px-2.5 py-1.5 transition ${
+          count > 0 || open
+            ? "text-indigo-700 bg-indigo-50 border-indigo-200"
+            : "text-ink-700 bg-white border-ink-200 hover:border-ink-300"
+        }`}
+      >
+        {label}
+        {count > 0 && (
+          <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] text-[10px] font-bold text-white bg-indigo-600 rounded-full px-1">
+            {count}
+          </span>
+        )}
+        <I.Chevron size={12} className="text-ink-400" />
+      </button>
+      {open && (
+        <div className="absolute left-0 z-30 mt-1 w-56 max-h-[300px] overflow-y-auto bg-white border border-ink-200 rounded-lg shadow-modal py-1.5 anim-drawer">
+          {children}
+        </div>
       )}
-      {icon}
-      {label}
-      <I.Chevron size={12} className="text-ink-400" />
+    </div>
+  );
+}
+
+function FilterRow({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full flex items-center gap-2 px-3 py-1.5 text-[12.5px] text-left hover:bg-ink-50 ${
+        active ? "text-indigo-700 font-semibold" : "text-ink-700"
+      }`}
+    >
+      <span
+        className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${
+          active ? "bg-indigo-600 border-indigo-600" : "border-ink-300"
+        }`}
+      >
+        {active && <I.Check size={10} className="text-white" />}
+      </span>
+      {children}
     </button>
   );
 }
+
+const PRIORITIES_ORDER: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
 interface BoardProps {
   board: BoardWithData;
@@ -141,9 +197,49 @@ function findColumnByCardId(
 
 export function Board({ board, members }: BoardProps) {
   const router = useRouter();
+  const search = useSearchParams();
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [addingCol, setAddingCol] = useState(false);
   const [addingCardColId, setAddingCardColId] = useState<string | null>(null);
+  const [renamingBoard, setRenamingBoard] = useState(false);
+
+  // Filters
+  const [assigneeFilter, setAssigneeFilter] = useState<Set<string>>(new Set());
+  const [priorityFilter, setPriorityFilter] = useState<Set<Priority>>(
+    new Set(),
+  );
+  const [labelFilter, setLabelFilter] = useState<Set<string>>(new Set());
+  const [openFilter, setOpenFilter] = useState<
+    "assignee" | "priority" | "label" | null
+  >(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const filterMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Open CardModal from ?card=<id> in the URL (used by TaskRow links).
+  useEffect(() => {
+    const id = search.get("card");
+    if (id) setOpenCardId(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
+  // Close the filter menu on outside click / Esc.
+  useEffect(() => {
+    if (!openFilter) return;
+    function onPointer(e: MouseEvent) {
+      if (!filterMenuRef.current?.contains(e.target as Node)) {
+        setOpenFilter(null);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpenFilter(null);
+    }
+    window.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [openFilter]);
 
   // Local mirror of board.columns for optimistic drag-and-drop. Resets
   // whenever the server pushes new data (router.refresh after a mutation).
@@ -191,6 +287,102 @@ export function Board({ board, members }: BoardProps) {
     }
     router.refresh();
   }
+
+  async function handleRenameBoard() {
+    const next = window.prompt("Rename board", board.name)?.trim();
+    if (!next || next === board.name) return;
+    setRenamingBoard(true);
+    const res = await apiPatch(`/api/boards/${board.id}`, { name: next });
+    setRenamingBoard(false);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  async function handleRenameColumn(columnId: string) {
+    const col = columns.find((c) => c.id === columnId);
+    if (!col) return;
+    const next = window.prompt("Rename column", col.name)?.trim();
+    if (!next || next === col.name) return;
+    const res = await apiPatch(`/api/columns/${columnId}`, { name: next });
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  async function handleDeleteColumn(columnId: string) {
+    const col = columns.find((c) => c.id === columnId);
+    if (!col) return;
+    const ok2 = window.confirm(
+      col.cards.length > 0
+        ? `Delete "${col.name}" and its ${col.cards.length} card${col.cards.length === 1 ? "" : "s"}? This can't be undone.`
+        : `Delete "${col.name}"?`,
+    );
+    if (!ok2) return;
+    const res = await apiDelete(`/api/columns/${columnId}`);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    // Optimistic remove
+    setColumns((curr) => curr.filter((c) => c.id !== columnId));
+    router.refresh();
+  }
+
+  function toggleSet<T>(s: Set<T>, setter: (next: Set<T>) => void, value: T) {
+    const next = new Set(s);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    setter(next);
+  }
+  function clearAllFilters() {
+    setAssigneeFilter(new Set());
+    setPriorityFilter(new Set());
+    setLabelFilter(new Set());
+  }
+
+  // Distinct labels in the dataset (workspace-wide labels live on cards).
+  const allLabels = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; color: string }>();
+    for (const col of columns)
+      for (const c of col.cards)
+        for (const l of c.labels) if (!map.has(l.id)) map.set(l.id, l);
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [columns]);
+
+  const activeFilterCount =
+    assigneeFilter.size + priorityFilter.size + labelFilter.size;
+
+  // Apply filters at render time; drag-and-drop still operates on `columns`
+  // (the full set), so we disable interactive drag while filters are active
+  // to keep position re-packing safe.
+  const displayColumns: BoardColumnWithCards[] = useMemo(() => {
+    if (activeFilterCount === 0) return columns;
+    return columns.map((col) => ({
+      ...col,
+      cards: col.cards.filter((c) => {
+        if (assigneeFilter.size > 0) {
+          const hit = c.assignees.some((a) => assigneeFilter.has(a.id));
+          if (!hit) return false;
+        }
+        if (priorityFilter.size > 0 && !priorityFilter.has(c.priority))
+          return false;
+        if (labelFilter.size > 0) {
+          const hit = c.labels.some((l) => labelFilter.has(l.id));
+          if (!hit) return false;
+        }
+        return true;
+      }),
+    }));
+  }, [columns, activeFilterCount, assigneeFilter, priorityFilter, labelFilter]);
+
+  const dragEnabled = mounted && activeFilterCount === 0;
 
   async function handleAddCard(columnId: string) {
     if (addingCardColId) return;
@@ -347,13 +539,13 @@ export function Board({ board, members }: BoardProps) {
   );
 
   const totalCards = columns.reduce((s, c) => s + c.cards.length, 0);
-  const mobileColIdx = Math.min(colIdx, Math.max(0, columns.length - 1));
-  const mobileCol = columns[mobileColIdx];
+  const mobileColIdx = Math.min(colIdx, Math.max(0, displayColumns.length - 1));
+  const mobileCol = displayColumns[mobileColIdx];
   const mobileCards = mobileCol?.cards ?? [];
 
   const goPrev = () => setColIdx((i) => Math.max(0, i - 1));
   const goNext = () =>
-    setColIdx((i) => Math.min(columns.length - 1, i + 1));
+    setColIdx((i) => Math.min(displayColumns.length - 1, i + 1));
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-ink-50">
@@ -361,8 +553,8 @@ export function Board({ board, members }: BoardProps) {
       <div className="hidden md:block px-6 pt-5 pb-4 border-b border-ink-200 bg-white flex-shrink-0">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-1 text-xs text-ink-500">
-            <Workspace name="Spark Agency" size={16} color="#4F46E5" />
-            <span>Spark Agency</span>
+            <Workspace name={board.workspaceName} size={16} color="#4F46E5" />
+            <span>{board.workspaceName}</span>
             <I.ChevR size={12} className="text-ink-300" />
           </div>
           <AvatarStack members={members} size={28} max={5} />
@@ -372,7 +564,13 @@ export function Board({ board, members }: BoardProps) {
             <h1 className="text-[22px] font-bold tracking-tight">
               {board.name}
             </h1>
-            <button className="p-1 text-ink-400 hover:text-ink-700 rounded">
+            <button
+              type="button"
+              onClick={handleRenameBoard}
+              disabled={renamingBoard}
+              aria-label="Rename board"
+              className="p-1 text-ink-400 hover:text-ink-700 rounded disabled:opacity-60"
+            >
               <I.Pencil size={15} />
             </button>
             <span className="text-[11px] text-ink-500 font-medium bg-ink-100 rounded px-1.5 py-0.5 ml-1">
@@ -380,10 +578,6 @@ export function Board({ board, members }: BoardProps) {
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <button className="p-2 text-ink-500 hover:bg-ink-100 rounded-md">
-              <I.Search size={16} />
-            </button>
-            <div className="w-px h-5 bg-ink-200" />
             <button
               type="button"
               onClick={handleAddColumn}
@@ -394,40 +588,130 @@ export function Board({ board, members }: BoardProps) {
             </button>
           </div>
         </div>
-        <div className="flex items-center gap-2 mt-3 flex-wrap">
+        <div
+          ref={filterMenuRef}
+          className="flex items-center gap-2 mt-3 flex-wrap"
+        >
           <span className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mr-1">
             Filter
           </span>
-          <FilterChip label="Assignee" icon={<I.User size={12} />} />
-          <FilterChip label="Priority" dot="#F43F5E" />
-          <FilterChip label="Label" icon={<I.Tag size={12} />} />
-          <FilterChip label="Due Date" icon={<I.Calendar size={12} />} />
-          <button className="text-[12px] text-ink-500 hover:text-ink-800 ml-1">
-            Clear
-          </button>
+          <FilterChip
+            label="Assignee"
+            count={assigneeFilter.size}
+            open={openFilter === "assignee"}
+            onToggle={() =>
+              setOpenFilter(openFilter === "assignee" ? null : "assignee")
+            }
+          >
+            {members.length === 0 && (
+              <div className="text-[12px] text-ink-400 px-3 py-2">
+                No members.
+              </div>
+            )}
+            {members.map((m) => (
+              <FilterRow
+                key={m.id}
+                active={assigneeFilter.has(m.id)}
+                onClick={() =>
+                  toggleSet(assigneeFilter, setAssigneeFilter, m.id)
+                }
+              >
+                <Avatar member={m} size={18} />
+                <span className="truncate">{m.name}</span>
+              </FilterRow>
+            ))}
+          </FilterChip>
+          <FilterChip
+            label="Priority"
+            count={priorityFilter.size}
+            open={openFilter === "priority"}
+            onToggle={() =>
+              setOpenFilter(openFilter === "priority" ? null : "priority")
+            }
+          >
+            {PRIORITIES_ORDER.map((p) => (
+              <FilterRow
+                key={p}
+                active={priorityFilter.has(p)}
+                onClick={() => toggleSet(priorityFilter, setPriorityFilter, p)}
+              >
+                <span
+                  className="w-2 h-2 rounded-full"
+                  style={{ background: PRIO[p].dot }}
+                />
+                <span>{p}</span>
+              </FilterRow>
+            ))}
+          </FilterChip>
+          <FilterChip
+            label="Label"
+            count={labelFilter.size}
+            open={openFilter === "label"}
+            onToggle={() =>
+              setOpenFilter(openFilter === "label" ? null : "label")
+            }
+          >
+            {allLabels.length === 0 && (
+              <div className="text-[12px] text-ink-400 px-3 py-2">
+                No labels in use.
+              </div>
+            )}
+            {allLabels.map((l) => (
+              <FilterRow
+                key={l.id}
+                active={labelFilter.has(l.id)}
+                onClick={() => toggleSet(labelFilter, setLabelFilter, l.id)}
+              >
+                <span
+                  className="w-2 h-2 rounded-full"
+                  style={{ background: l.color }}
+                />
+                <span className="truncate">{l.name}</span>
+              </FilterRow>
+            ))}
+          </FilterChip>
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="text-[12px] text-ink-500 hover:text-ink-800 ml-1 hover:underline"
+            >
+              Clear ({activeFilterCount})
+            </button>
+          )}
         </div>
       </div>
 
       {/* Mobile board header */}
       <div className="md:hidden bg-white border-b border-ink-200 flex-shrink-0 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Workspace name="Spark Agency" size={22} color="#4F46E5" />
+          <Workspace name={board.workspaceName} size={22} color="#4F46E5" />
           <div>
             <div className="text-[13px] font-semibold leading-tight">
               {board.name}
             </div>
             <div className="text-[10.5px] text-ink-500 leading-tight">
-              Spark Agency
+              {board.workspaceName}
             </div>
           </div>
         </div>
-        <button className="p-2 rounded-md text-ink-600 hover:bg-ink-100">
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen(true)}
+          className="p-2 rounded-md text-ink-600 hover:bg-ink-100 relative"
+          aria-label="Filters"
+        >
           <I.Filter size={16} />
+          {activeFilterCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[14px] h-[14px] text-[9px] font-bold text-white bg-indigo-600 rounded-full px-1">
+              {activeFilterCount}
+            </span>
+          )}
         </button>
       </div>
 
       <ConditionalDndContext
-        enabled={mounted}
+        enabled={dragEnabled}
         sensors={sensors}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
@@ -436,21 +720,23 @@ export function Board({ board, members }: BoardProps) {
         {/* Desktop columns */}
         <div className="hidden md:flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
           <ConditionalHorizontalSortableContext
-            enabled={mounted}
-            items={columns.map((c) => c.id)}
+            enabled={dragEnabled}
+            items={displayColumns.map((c) => c.id)}
           >
             <div
               className="flex gap-4 p-5 h-full"
               style={{ minWidth: "max-content" }}
             >
-              {columns.map((col) => (
+              {displayColumns.map((col) => (
                 <KanbanColumn
                   key={col.id}
                   col={col}
                   onOpen={setOpenCardId}
                   onAddCard={handleAddCard}
+                  onRenameColumn={handleRenameColumn}
+                  onDeleteColumn={handleDeleteColumn}
                   adding={addingCardColId === col.id}
-                  interactive={mounted}
+                  interactive={dragEnabled}
                 />
               ))}
               <button
@@ -494,7 +780,7 @@ export function Board({ board, members }: BoardProps) {
               </span>
             </div>
             <div className="flex items-center justify-center gap-1 mt-1">
-              {columns.map((c, i) => (
+              {displayColumns.map((c, i) => (
                 <span
                   key={c.id}
                   className={`h-1 rounded-full transition-all ${
@@ -506,7 +792,7 @@ export function Board({ board, members }: BoardProps) {
           </div>
           <button
             onClick={goNext}
-            disabled={colIdx === columns.length - 1}
+            disabled={colIdx === displayColumns.length - 1}
             className={`w-9 h-9 rounded-full flex items-center justify-center ${
               colIdx === columns.length - 1
                 ? "text-ink-300 bg-ink-100"
@@ -517,12 +803,12 @@ export function Board({ board, members }: BoardProps) {
           </button>
         </div>
         <ConditionalSortableContext
-          enabled={mounted}
+          enabled={dragEnabled}
           items={mobileCards.map((c) => c.id)}
         >
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
             {mobileCards.map((c) =>
-              mounted ? (
+              dragEnabled ? (
                 <SortableKanbanCard
                   key={c.id}
                   card={c}
@@ -563,6 +849,121 @@ export function Board({ board, members }: BoardProps) {
       {openCardId && (
         <CardModal cardId={openCardId} onClose={() => setOpenCardId(null)} />
       )}
+
+      {/* Mobile filter sheet */}
+      {mobileFiltersOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-40 bg-ink-900/40"
+          onClick={() => setMobileFiltersOpen(false)}
+        >
+          <div
+            className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl max-h-[80vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-ink-100">
+              <h3 className="text-[15px] font-bold tracking-tight">Filters</h3>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="p-1.5 text-ink-500 hover:bg-ink-100 rounded-md"
+                aria-label="Close"
+              >
+                <I.X size={16} />
+              </button>
+            </div>
+            <div className="p-5 space-y-5">
+              <FilterGroup label="Assignee" empty={members.length === 0 ? "No members." : null}>
+                {members.map((m) => (
+                  <FilterRow
+                    key={m.id}
+                    active={assigneeFilter.has(m.id)}
+                    onClick={() =>
+                      toggleSet(assigneeFilter, setAssigneeFilter, m.id)
+                    }
+                  >
+                    <Avatar member={m} size={18} />
+                    <span className="truncate">{m.name}</span>
+                  </FilterRow>
+                ))}
+              </FilterGroup>
+              <FilterGroup label="Priority">
+                {PRIORITIES_ORDER.map((p) => (
+                  <FilterRow
+                    key={p}
+                    active={priorityFilter.has(p)}
+                    onClick={() =>
+                      toggleSet(priorityFilter, setPriorityFilter, p)
+                    }
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ background: PRIO[p].dot }}
+                    />
+                    <span>{p}</span>
+                  </FilterRow>
+                ))}
+              </FilterGroup>
+              <FilterGroup label="Label" empty={allLabels.length === 0 ? "No labels in use." : null}>
+                {allLabels.map((l) => (
+                  <FilterRow
+                    key={l.id}
+                    active={labelFilter.has(l.id)}
+                    onClick={() => toggleSet(labelFilter, setLabelFilter, l.id)}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ background: l.color }}
+                    />
+                    <span className="truncate">{l.name}</span>
+                  </FilterRow>
+                ))}
+              </FilterGroup>
+            </div>
+            <div className="border-t border-ink-100 p-4 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                disabled={activeFilterCount === 0}
+                className="text-[13px] font-medium text-ink-600 disabled:opacity-40"
+              >
+                Clear ({activeFilterCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white text-[13px] font-semibold rounded-md px-3.5 py-2"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FilterGroup({
+  label,
+  empty,
+  children,
+}: {
+  label: string;
+  empty?: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <div className="text-[11px] uppercase tracking-wider text-ink-500 font-bold mb-1.5">
+        {label}
+      </div>
+      <div className="border border-ink-200 rounded-lg overflow-hidden">
+        {empty ? (
+          <div className="text-[12px] text-ink-400 px-3 py-2">{empty}</div>
+        ) : (
+          children
+        )}
+      </div>
     </div>
   );
 }

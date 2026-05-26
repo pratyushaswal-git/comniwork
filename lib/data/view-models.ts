@@ -29,6 +29,7 @@ export interface CardView {
   boardName: string;
   workspaceName: string;
   workspaceColor: string;
+  workspaceSlug: string;
   position: number;
   priority: Priority;
   labels: LabelView[];
@@ -86,7 +87,7 @@ interface CardForView extends PCard {
     board: {
       id: string;
       name: string;
-      workspace: { name: string; color: string };
+      workspace: { name: string; color: string; slug: string };
     };
   };
   labels: { label: Label }[];
@@ -121,6 +122,7 @@ export function toCardView(card: CardForView): CardView {
     boardName: board.name,
     workspaceName: board.workspace.name,
     workspaceColor: board.workspace.color,
+    workspaceSlug: board.workspace.slug,
     position: card.position,
     priority: card.priority as Priority,
     labels,
@@ -145,7 +147,7 @@ export const CARD_INCLUDE = {
         select: {
           id: true,
           name: true,
-          workspace: { select: { name: true, color: true } },
+          workspace: { select: { name: true, color: true, slug: true } },
         },
       },
     },

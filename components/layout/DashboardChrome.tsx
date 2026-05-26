@@ -59,7 +59,9 @@ export function DashboardChrome({
       </div>
 
       <MobileNav
+        user={user}
         workspaces={workspaces}
+        unreadCount={unreadCount}
         onNotifClick={() => setNotifOpen(true)}
       />
 
