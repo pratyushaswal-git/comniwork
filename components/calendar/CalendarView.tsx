@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { I } from "@/components/icons";
 import { CardModal } from "@/components/kanban/CardModal";
 import { Avatar } from "@/components/ui/Avatar";
@@ -12,6 +12,7 @@ import type {
   QuickAddTarget,
 } from "@/lib/data/cards";
 import { PRIO } from "@/lib/mock-data";
+import type { Priority } from "@/types";
 
 interface CalendarViewProps {
   cards: CalendarCardRow[];
@@ -42,6 +43,7 @@ const MONTH_NAMES = [
   "November",
   "December",
 ];
+const PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
 function dateKey(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -55,24 +57,73 @@ function isSameYMD(a: Date, b: Date) {
   );
 }
 
-export function CalendarView({
-  cards,
-  quickAdd,
-}: CalendarViewProps) {
+function startOfWeek(d: Date): Date {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - x.getDay()); // Sunday
+  return x;
+}
+
+export function CalendarView({ cards, quickAdd }: CalendarViewProps) {
   const router = useRouter();
   const today = useMemo(() => new Date(), []);
+  const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const [weekAnchor, setWeekAnchor] = useState<Date>(startOfWeek(today));
   const [selectedKey, setSelectedKey] = useState<string>(
     dateKey(today.getFullYear(), today.getMonth(), today.getDate()),
   );
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [creatingFor, setCreatingFor] = useState<string | null>(null);
 
-  // Bucket cards by local date key.
+  // ——— Filters ———
+  const [assigneeFilter, setAssigneeFilter] = useState<Set<string>>(new Set());
+  const [priorityFilter, setPriorityFilter] = useState<Set<Priority>>(
+    new Set(),
+  );
+  const [labelFilter, setLabelFilter] = useState<Set<string>>(new Set());
+  const [openMenu, setOpenMenu] = useState<
+    "assignee" | "priority" | "label" | null
+  >(null);
+
+  // Distinct assignees and labels in the dataset — keyed lookups by id.
+  const allAssignees = useMemo(() => {
+    const map = new Map<string, CalendarCardRow["assignees"][number]>();
+    for (const c of cards)
+      for (const a of c.assignees) if (!map.has(a.id)) map.set(a.id, a);
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [cards]);
+  const allLabels = useMemo(() => {
+    const map = new Map<string, CalendarCardRow["labels"][number]>();
+    for (const c of cards)
+      for (const l of c.labels) if (!map.has(l.id)) map.set(l.id, l);
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [cards]);
+
+  // Apply filters once → bucket by date key.
+  const filteredCards = useMemo(() => {
+    return cards.filter((c) => {
+      if (assigneeFilter.size > 0) {
+        const hit = c.assignees.some((a) => assigneeFilter.has(a.id));
+        if (!hit) return false;
+      }
+      if (priorityFilter.size > 0 && !priorityFilter.has(c.priority))
+        return false;
+      if (labelFilter.size > 0) {
+        const hit = c.labels.some((l) => labelFilter.has(l.id));
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [cards, assigneeFilter, priorityFilter, labelFilter]);
+
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarCardRow[]>();
-    for (const c of cards) {
+    for (const c of filteredCards) {
       const d = new Date(c.dueDate);
       const key = dateKey(d.getFullYear(), d.getMonth(), d.getDate());
       const arr = map.get(key);
@@ -80,63 +131,150 @@ export function CalendarView({
       else map.set(key, [c]);
     }
     return map;
-  }, [cards]);
+  }, [filteredCards]);
 
-  const firstOfMonth = new Date(viewYear, viewMonth, 1);
-  const startDow = firstOfMonth.getDay(); // 0 = Sun
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-  const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+  // Close the open filter menu on outside click / Esc.
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!openMenu) return;
+    function onPointer(e: MouseEvent) {
+      if (!menuRef.current?.contains(e.target as Node)) setOpenMenu(null);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpenMenu(null);
+    }
+    window.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [openMenu]);
 
+  // ——— Cell list per view mode ———
   type Cell =
     | { kind: "in"; year: number; month: number; day: number }
     | { kind: "out"; year: number; month: number; day: number };
-  const cells: Cell[] = [];
-  for (let i = 0; i < startDow; i++) {
-    const d = prevMonthDays - startDow + 1 + i;
-    const m = viewMonth - 1;
-    const y = m < 0 ? viewYear - 1 : viewYear;
-    cells.push({ kind: "out", year: y, month: (m + 12) % 12, day: d });
-  }
-  for (let d = 1; d <= daysInMonth; d++) {
-    cells.push({ kind: "in", year: viewYear, month: viewMonth, day: d });
-  }
-  let extra = 1;
-  while (cells.length < 42) {
-    const m = viewMonth + 1;
-    const y = m > 11 ? viewYear + 1 : viewYear;
-    cells.push({ kind: "out", year: y, month: m % 12, day: extra++ });
-  }
 
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const monthCells: Cell[] = useMemo(() => {
+    const cells: Cell[] = [];
+    const firstOfMonth = new Date(viewYear, viewMonth, 1);
+    const startDow = firstOfMonth.getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+    for (let i = 0; i < startDow; i++) {
+      const d = prevMonthDays - startDow + 1 + i;
+      const m = viewMonth - 1;
+      const y = m < 0 ? viewYear - 1 : viewYear;
+      cells.push({ kind: "out", year: y, month: (m + 12) % 12, day: d });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({ kind: "in", year: viewYear, month: viewMonth, day: d });
+    }
+    let extra = 1;
+    while (cells.length < 42) {
+      const m = viewMonth + 1;
+      const y = m > 11 ? viewYear + 1 : viewYear;
+      cells.push({ kind: "out", year: y, month: m % 12, day: extra++ });
+    }
+    return cells;
+  }, [viewYear, viewMonth]);
 
-  function goPrevMonth() {
-    if (viewMonth === 0) {
-      setViewYear(viewYear - 1);
-      setViewMonth(11);
+  const weekCells: Cell[] = useMemo(() => {
+    const cells: Cell[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(weekAnchor);
+      d.setDate(d.getDate() + i);
+      cells.push({
+        kind: "in",
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        day: d.getDate(),
+      });
+    }
+    return cells;
+  }, [weekAnchor]);
+
+  const cells = viewMode === "month" ? monthCells : weekCells;
+
+  const todayStart = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+
+  function goPrev() {
+    if (viewMode === "month") {
+      if (viewMonth === 0) {
+        setViewYear(viewYear - 1);
+        setViewMonth(11);
+      } else {
+        setViewMonth(viewMonth - 1);
+      }
     } else {
-      setViewMonth(viewMonth - 1);
+      const next = new Date(weekAnchor);
+      next.setDate(next.getDate() - 7);
+      setWeekAnchor(next);
     }
   }
-  function goNextMonth() {
-    if (viewMonth === 11) {
-      setViewYear(viewYear + 1);
-      setViewMonth(0);
+  function goNext() {
+    if (viewMode === "month") {
+      if (viewMonth === 11) {
+        setViewYear(viewYear + 1);
+        setViewMonth(0);
+      } else {
+        setViewMonth(viewMonth + 1);
+      }
     } else {
-      setViewMonth(viewMonth + 1);
+      const next = new Date(weekAnchor);
+      next.setDate(next.getDate() + 7);
+      setWeekAnchor(next);
     }
   }
   function goToday() {
     setViewYear(today.getFullYear());
     setViewMonth(today.getMonth());
+    setWeekAnchor(startOfWeek(today));
     setSelectedKey(
       dateKey(today.getFullYear(), today.getMonth(), today.getDate()),
     );
   }
 
+  function toggleSet<T>(
+    s: Set<T>,
+    setter: (next: Set<T>) => void,
+    value: T,
+  ) {
+    const next = new Set(s);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    setter(next);
+  }
+
+  function clearAllFilters() {
+    setAssigneeFilter(new Set());
+    setPriorityFilter(new Set());
+    setLabelFilter(new Set());
+  }
+
+  const activeFilterCount =
+    assigneeFilter.size + priorityFilter.size + labelFilter.size;
+
   const [selY, selM, selD] = selectedKey.split("-").map(Number);
   const selectedDate = new Date(selY, selM - 1, selD);
   const selectedEvents = byDate.get(selectedKey) ?? [];
   const selectedWeekday = FULL_DAY_NAMES[selectedDate.getDay()];
+
+  const headerLabel = useMemo(() => {
+    if (viewMode === "month")
+      return `${MONTH_NAMES[viewMonth]} ${viewYear}`;
+    const end = new Date(weekAnchor);
+    end.setDate(end.getDate() + 6);
+    if (weekAnchor.getMonth() === end.getMonth()) {
+      return `${MONTH_NAMES[weekAnchor.getMonth()]} ${weekAnchor.getDate()}–${end.getDate()}, ${weekAnchor.getFullYear()}`;
+    }
+    return `${MONTH_NAMES[weekAnchor.getMonth()]} ${weekAnchor.getDate()} – ${MONTH_NAMES[end.getMonth()]} ${end.getDate()}, ${end.getFullYear()}`;
+  }, [viewMode, viewYear, viewMonth, weekAnchor]);
 
   async function handleQuickAdd() {
     if (!quickAdd) {
@@ -145,13 +283,13 @@ export function CalendarView({
       );
       return;
     }
-    const title = window.prompt(
-      `New task for ${MONTH_NAMES[selectedDate.getMonth()]} ${selectedDate.getDate()}`,
-    )?.trim();
+    const title = window
+      .prompt(
+        `New task for ${MONTH_NAMES[selectedDate.getMonth()]} ${selectedDate.getDate()}`,
+      )
+      ?.trim();
     if (!title) return;
     setCreatingFor(selectedKey);
-    // Use noon local time so a timezone shift either way still lands on the
-    // intended calendar day.
     const due = new Date(
       selectedDate.getFullYear(),
       selectedDate.getMonth(),
@@ -180,20 +318,20 @@ export function CalendarView({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={goPrevMonth}
+            onClick={goPrev}
             className="p-1.5 rounded-md hover:bg-ink-100 text-ink-600"
-            aria-label="Previous month"
+            aria-label="Previous"
           >
             <I.ChevL size={16} />
           </button>
-          <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight">
-            {MONTH_NAMES[viewMonth]} {viewYear}
+          <h1 className="text-[18px] sm:text-[22px] font-bold tracking-tight whitespace-nowrap">
+            {headerLabel}
           </h1>
           <button
             type="button"
-            onClick={goNextMonth}
+            onClick={goNext}
             className="p-1.5 rounded-md hover:bg-ink-100 text-ink-600"
-            aria-label="Next month"
+            aria-label="Next"
           >
             <I.ChevR size={16} />
           </button>
@@ -205,9 +343,127 @@ export function CalendarView({
             Today
           </button>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[12px] text-ink-500">
-            {cards.length} card{cards.length === 1 ? "" : "s"} with due dates
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* View mode toggle */}
+          <div className="flex bg-ink-100 rounded-md p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("week")}
+              className={`text-[12px] font-semibold px-2.5 py-1 rounded transition ${
+                viewMode === "week"
+                  ? "text-ink-900 bg-white shadow-card"
+                  : "text-ink-600"
+              }`}
+            >
+              Week
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("month")}
+              className={`text-[12px] font-semibold px-2.5 py-1 rounded transition ${
+                viewMode === "month"
+                  ? "text-ink-900 bg-white shadow-card"
+                  : "text-ink-600"
+              }`}
+            >
+              Month
+            </button>
+          </div>
+
+          {/* Filter dropdowns */}
+          <div ref={menuRef} className="flex items-center gap-1 relative">
+            <FilterChip
+              label="Assignee"
+              count={assigneeFilter.size}
+              open={openMenu === "assignee"}
+              onToggle={() =>
+                setOpenMenu(openMenu === "assignee" ? null : "assignee")
+              }
+            >
+              {allAssignees.length === 0 && (
+                <div className="text-[12px] text-ink-400 px-3 py-2">
+                  No assignees on dated cards.
+                </div>
+              )}
+              {allAssignees.map((a) => (
+                <FilterRow
+                  key={a.id}
+                  active={assigneeFilter.has(a.id)}
+                  onClick={() =>
+                    toggleSet(assigneeFilter, setAssigneeFilter, a.id)
+                  }
+                >
+                  <Avatar member={a} size={18} />
+                  <span className="truncate">{a.name}</span>
+                </FilterRow>
+              ))}
+            </FilterChip>
+
+            <FilterChip
+              label="Priority"
+              count={priorityFilter.size}
+              open={openMenu === "priority"}
+              onToggle={() =>
+                setOpenMenu(openMenu === "priority" ? null : "priority")
+              }
+            >
+              {PRIORITIES.map((p) => (
+                <FilterRow
+                  key={p}
+                  active={priorityFilter.has(p)}
+                  onClick={() => toggleSet(priorityFilter, setPriorityFilter, p)}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ background: PRIO[p].dot }}
+                  />
+                  <span>{p}</span>
+                </FilterRow>
+              ))}
+            </FilterChip>
+
+            <FilterChip
+              label="Label"
+              count={labelFilter.size}
+              open={openMenu === "label"}
+              onToggle={() =>
+                setOpenMenu(openMenu === "label" ? null : "label")
+              }
+            >
+              {allLabels.length === 0 && (
+                <div className="text-[12px] text-ink-400 px-3 py-2">
+                  No labels on dated cards.
+                </div>
+              )}
+              {allLabels.map((l) => (
+                <FilterRow
+                  key={l.id}
+                  active={labelFilter.has(l.id)}
+                  onClick={() => toggleSet(labelFilter, setLabelFilter, l.id)}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ background: l.color }}
+                  />
+                  <span className="truncate">{l.name}</span>
+                </FilterRow>
+              ))}
+            </FilterChip>
+          </div>
+
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="text-[12px] text-ink-500 hover:text-ink-800 underline-offset-2 hover:underline"
+            >
+              Clear ({activeFilterCount})
+            </button>
+          )}
+
+          <span className="text-[12px] text-ink-500 hidden sm:inline">
+            {filteredCards.length} / {cards.length} card
+            {cards.length === 1 ? "" : "s"}
           </span>
         </div>
       </div>
@@ -225,7 +481,13 @@ export function CalendarView({
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7 grid-rows-6 gap-1 h-[440px] md:h-auto md:flex-1 md:min-h-0">
+          <div
+            className={`grid grid-cols-7 gap-1 ${
+              viewMode === "month"
+                ? "grid-rows-6 h-[440px] md:h-auto md:flex-1 md:min-h-0"
+                : "grid-rows-1 h-[520px] md:h-auto md:flex-1 md:min-h-0"
+            }`}
+          >
             {cells.map((cell, i) => {
               const inMonth = cell.kind === "in";
               const cellDate = new Date(cell.year, cell.month, cell.day);
@@ -234,8 +496,10 @@ export function CalendarView({
               const isSel = key === selectedKey;
               const evts = byDate.get(key) ?? [];
               const hasOverdue = evts.some(
-                (e) => !e.done && cellDate.getTime() < todayStart.getTime(),
+                (e) =>
+                  !e.done && cellDate.getTime() < todayStart.getTime(),
               );
+              const eventLimit = viewMode === "week" ? 6 : 2;
               return (
                 <button
                   key={i}
@@ -268,7 +532,7 @@ export function CalendarView({
                     )}
                   </div>
                   <div className="flex flex-col gap-1 flex-1 min-h-0">
-                    {evts.slice(0, 2).map((e) => {
+                    {evts.slice(0, eventLimit).map((e) => {
                       const isOverdue =
                         !e.done && cellDate.getTime() < todayStart.getTime();
                       return (
@@ -293,9 +557,9 @@ export function CalendarView({
                         </div>
                       );
                     })}
-                    {evts.length > 2 && (
+                    {evts.length > eventLimit && (
                       <div className="text-[10px] text-ink-500 font-medium px-1">
-                        +{evts.length - 2} more
+                        +{evts.length - eventLimit} more
                       </div>
                     )}
                   </div>
@@ -317,6 +581,7 @@ export function CalendarView({
             <div className="text-[12px] text-ink-500 mt-1">
               {selectedEvents.length} card
               {selectedEvents.length !== 1 ? "s" : ""} due
+              {activeFilterCount > 0 && " (filtered)"}
             </div>
           </div>
           <div className="md:flex-1 md:overflow-y-auto p-4 space-y-2 md:min-h-0">
@@ -381,5 +646,71 @@ export function CalendarView({
         <CardModal cardId={openCardId} onClose={() => setOpenCardId(null)} />
       )}
     </div>
+  );
+}
+
+interface FilterChipProps {
+  label: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}
+
+function FilterChip({ label, count, open, onToggle, children }: FilterChipProps) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onToggle}
+        className={`inline-flex items-center gap-1.5 text-[12px] font-medium border rounded-md px-2.5 py-1.5 transition ${
+          count > 0 || open
+            ? "text-indigo-700 bg-indigo-50 border-indigo-200"
+            : "text-ink-700 bg-white border-ink-200 hover:bg-ink-50"
+        }`}
+      >
+        {label}
+        {count > 0 && (
+          <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] text-[10px] font-bold text-white bg-indigo-600 rounded-full px-1">
+            {count}
+          </span>
+        )}
+        <I.Chevron size={12} className="text-ink-400" />
+      </button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 w-56 max-h-[300px] overflow-y-auto bg-white border border-ink-200 rounded-lg shadow-modal py-1.5 anim-drawer">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FilterRow({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full flex items-center gap-2 px-3 py-1.5 text-[12.5px] text-left hover:bg-ink-50 ${
+        active ? "text-indigo-700 font-semibold" : "text-ink-700"
+      }`}
+    >
+      <span
+        className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${
+          active ? "bg-indigo-600 border-indigo-600" : "border-ink-300"
+        }`}
+      >
+        {active && <I.Check size={10} className="text-white" />}
+      </span>
+      {children}
+    </button>
   );
 }

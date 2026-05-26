@@ -81,6 +81,7 @@ export interface CalendarCardRow {
   isRecurring: boolean;
   done: boolean;
   assignees: UserLite[];
+  labels: LabelView[];
 }
 
 export async function getCardsWithDueDateByWorkspace(
@@ -100,6 +101,7 @@ export async function getCardsWithDueDateByWorkspace(
         },
       },
       assignees: { include: { user: true } },
+      labels: { include: { label: true } },
     },
     orderBy: { dueDate: "asc" },
   });
@@ -115,6 +117,11 @@ export async function getCardsWithDueDateByWorkspace(
     isRecurring: c.isRecurring,
     done: c.column.name.toLowerCase() === "done",
     assignees: c.assignees.map((a) => toUserLite(a.user)),
+    labels: c.labels.map((cl) => ({
+      id: cl.label.id,
+      name: cl.label.name,
+      color: cl.label.color,
+    })),
   }));
 }
 
