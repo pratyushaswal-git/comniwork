@@ -57,9 +57,19 @@ export function NotesWorkspace({
   const search = useSearchParams();
 
   const [notes, setNotes] = useState<NoteRow[]>(initialNotes);
-  const [selectedId, setSelectedId] = useState<string | null>(
+  const [selectedId, setSelectedIdRaw] = useState<string | null>(
     initialSelectedId ?? initialNotes[0]?.id ?? null,
   );
+  // Mobile master/detail: on small screens the rail and editor share
+  // the viewport poorly, so we show one at a time. Desktop always
+  // ignores this (the md:flex classes win).
+  const [mobileView, setMobileView] = useState<"list" | "editor">(
+    initialSelectedId ? "editor" : "list",
+  );
+  const setSelectedId = useCallback((id: string | null) => {
+    setSelectedIdRaw(id);
+    if (id) setMobileView("editor");
+  }, []);
   const [savingState, setSavingState] = useState<"idle" | "saving" | "saved">(
     "idle",
   );
@@ -186,7 +196,9 @@ export function NotesWorkspace({
     }
     const remaining = notes.filter((n) => n.id !== selected.id);
     setNotes(remaining);
-    setSelectedId(remaining[0]?.id ?? null);
+    const nextId = remaining[0]?.id ?? null;
+    setSelectedIdRaw(nextId);
+    setMobileView(nextId ? "editor" : "list");
   }
 
   async function renameFolder(from: string, to: string) {
@@ -264,8 +276,12 @@ export function NotesWorkspace({
 
   return (
     <main className="flex-1 overflow-hidden flex flex-col md:flex-row">
-      {/* Left rail */}
-      <aside className="md:w-[300px] flex-shrink-0 border-b md:border-b-0 md:border-r border-ink-200 bg-white flex flex-col min-h-0">
+      {/* Left rail (mobile: full screen when in list view, hidden in editor view) */}
+      <aside
+        className={`${
+          mobileView === "list" ? "flex flex-1" : "hidden"
+        } md:flex md:flex-none md:flex-1-0-auto md:w-[300px] flex-shrink-0 border-b md:border-b-0 md:border-r border-ink-200 bg-white flex-col min-h-0`}
+      >
         <div className="px-4 pt-4 pb-3 border-b border-ink-100">
           <div className="flex items-center gap-2 text-[12px] text-ink-500 mb-1.5">
             <Workspace name={workspaceName} size={14} color={workspaceColor} />
@@ -364,10 +380,21 @@ export function NotesWorkspace({
         </div>
       </aside>
 
-      {/* Editor pane */}
-      <section className="flex-1 min-w-0 overflow-y-auto bg-ink-50">
+      {/* Editor pane (mobile: visible only when a note is open) */}
+      <section
+        className={`${
+          mobileView === "editor" ? "flex-1" : "hidden"
+        } md:block md:flex-1 min-w-0 overflow-y-auto bg-ink-50`}
+      >
         {selected ? (
           <div className="max-w-[820px] mx-auto px-5 sm:px-8 py-7">
+            <button
+              type="button"
+              onClick={() => setMobileView("list")}
+              className="md:hidden mb-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-600 hover:text-indigo-600"
+            >
+              <I.ChevL size={14} /> All notes
+            </button>
             <div className="flex items-start gap-2 flex-wrap">
               <input
                 value={draftTitle}
