@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
 import type { NoteRow } from "@/lib/data/notes";
+import { CardLinkPicker } from "./CardLinkPicker";
 
 // Lazy-load Tiptap — keeps the ~150 KB out of every other route.
 const NoteEditor = dynamic(
@@ -46,6 +47,7 @@ function timeAgo(iso: string): string {
 
 export function NotesWorkspace({
   workspaceId,
+  workspaceSlug,
   workspaceName,
   workspaceColor,
   initialNotes,
@@ -62,6 +64,13 @@ export function NotesWorkspace({
     "idle",
   );
   const [creating, setCreating] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // Once the user picks a card, we drop the result here; the editor watches
+  // and inserts the link, then clears it via onConsumed.
+  const [pendingCardLink, setPendingCardLink] = useState<{
+    href: string;
+    label: string;
+  } | null>(null);
 
   // Local drafts for the selected note — debounced before they're PATCHed.
   const [draftTitle, setDraftTitle] = useState("");
@@ -353,6 +362,9 @@ export function NotesWorkspace({
               <NoteEditor
                 content={draftContent}
                 onChange={setDraftContent}
+                onPickCardLink={() => setPickerOpen(true)}
+                pendingLink={pendingCardLink}
+                onConsumedLink={() => setPendingCardLink(null)}
               />
             </div>
           </div>
@@ -364,6 +376,15 @@ export function NotesWorkspace({
           </div>
         )}
       </section>
+
+      {pickerOpen && (
+        <CardLinkPicker
+          workspaceId={workspaceId}
+          workspaceSlug={workspaceSlug}
+          onClose={() => setPickerOpen(false)}
+          onPick={(href, label) => setPendingCardLink({ href, label })}
+        />
+      )}
     </main>
   );
 }

@@ -19,10 +19,12 @@ interface NoteEditorProps {
   // Fires after every change; debounce in the parent.
   onChange: (json: string) => void;
   placeholder?: string;
-  // Lets the parent open a "Link to card" picker. The toolbar will call
-  // this with the URL we should insert when the user picks something.
-  // If null, the button is hidden.
+  // Lets the parent open a "Link to card" picker. The toolbar shows the
+  // button when this is set; once the user picks something the parent
+  // hands the result back via `pendingLink`.
   onPickCardLink?: () => void;
+  pendingLink?: { href: string; label: string } | null;
+  onConsumedLink?: () => void;
 }
 
 export function NoteEditor({
@@ -30,6 +32,8 @@ export function NoteEditor({
   onChange,
   placeholder = "Start writing…",
   onPickCardLink,
+  pendingLink,
+  onConsumedLink,
 }: NoteEditorProps) {
   const editor = useEditor({
     extensions: [
@@ -72,6 +76,22 @@ export function NoteEditor({
       editor.commands.setContent(next, { emitUpdate: false });
     }
   }, [content, editor]);
+
+  // Insert a pending card link when the parent supplies one.
+  useEffect(() => {
+    if (!editor || !pendingLink) return;
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: "text",
+        text: pendingLink.label,
+        marks: [{ type: "link", attrs: { href: pendingLink.href } }],
+      })
+      .insertContent(" ")
+      .run();
+    onConsumedLink?.();
+  }, [pendingLink, editor, onConsumedLink]);
 
   if (!editor) {
     return (

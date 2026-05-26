@@ -92,6 +92,53 @@ export async function getBoardWithData(
   };
 }
 
+// Lightweight catalog of every board → card title pair in a workspace,
+// used by the note editor's "Link to card" picker.
+export interface CardCatalogEntry {
+  id: string;
+  title: string;
+  columnName: string;
+}
+export interface BoardCatalog {
+  id: string;
+  name: string;
+  cards: CardCatalogEntry[];
+}
+
+export async function getBoardCardCatalog(
+  workspaceId: string,
+): Promise<BoardCatalog[]> {
+  const boards = await prisma.board.findMany({
+    where: { workspaceId },
+    orderBy: { position: "asc" },
+    select: {
+      id: true,
+      name: true,
+      columns: {
+        orderBy: { position: "asc" },
+        select: {
+          name: true,
+          cards: {
+            orderBy: { position: "asc" },
+            select: { id: true, title: true },
+          },
+        },
+      },
+    },
+  });
+  return boards.map((b) => ({
+    id: b.id,
+    name: b.name,
+    cards: b.columns.flatMap((col) =>
+      col.cards.map((c) => ({
+        id: c.id,
+        title: c.title,
+        columnName: col.name,
+      })),
+    ),
+  }));
+}
+
 // ——— Mutations ———
 
 const DEFAULT_COLUMNS = ["Backlog", "To Do", "In Progress", "Review", "Done"];
