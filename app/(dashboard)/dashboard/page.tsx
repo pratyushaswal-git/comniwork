@@ -5,8 +5,11 @@ import { TaskRow } from "@/components/dashboard/TaskRow";
 import { getCurrentUser } from "@/lib/auth";
 import {
   getCardsAssignedToUser,
+  getRecentlyUpdatedCardsForUser,
   getUserCardStats,
 } from "@/lib/data/cards";
+import { getUserWorkspaces } from "@/lib/data/workspaces";
+import Link from "next/link";
 
 function greetingFor(hour: number): string {
   if (hour < 12) return "Good morning";
@@ -24,10 +27,19 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [cards, stats] = await Promise.all([
+  const [cards, stats, recent, workspaces] = await Promise.all([
     getCardsAssignedToUser(user.id),
     getUserCardStats(user.id),
+    getRecentlyUpdatedCardsForUser(user.id, { sinceDays: 7, limit: 6 }),
+    getUserWorkspaces(user.id),
   ]);
+  const firstWorkspace = workspaces[0];
+  const newTaskHref = firstWorkspace
+    ? `/${firstWorkspace.slug}/boards`
+    : "/dashboard";
+  const calendarHref = firstWorkspace
+    ? `/${firstWorkspace.slug}/calendar`
+    : "/dashboard";
 
   const overdue = cards.filter((c) => c.dueState === "overdue");
   const dueThisWeek = cards
@@ -54,9 +66,12 @@ export default async function DashboardPage() {
               task{stats.dueToday === 1 ? "" : "s"} due today
             </p>
           </div>
-          <button className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg px-3.5 py-2 shadow-card">
+          <Link
+            href={newTaskHref}
+            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg px-3.5 py-2 shadow-card"
+          >
             <I.Plus size={16} /> New Task
-          </button>
+          </Link>
         </div>
 
         {/* Stats */}
@@ -117,9 +132,12 @@ export default async function DashboardPage() {
               My Tasks{" "}
               <span className="text-ink-400 font-medium">{open.length}</span>
             </h2>
-            <button className="text-xs font-medium text-indigo-600 hover:underline">
+            <Link
+              href={newTaskHref}
+              className="text-xs font-medium text-indigo-600 hover:underline"
+            >
               View all
-            </button>
+            </Link>
           </div>
           {open.length > 0 ? (
             <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
@@ -144,12 +162,35 @@ export default async function DashboardPage() {
                   {dueThisWeek.length}
                 </span>
               </h2>
-              <button className="text-xs font-medium text-indigo-600 hover:underline">
+              <Link
+                href={calendarHref}
+                className="text-xs font-medium text-indigo-600 hover:underline"
+              >
                 View calendar →
-              </button>
+              </Link>
             </div>
             <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
               {dueThisWeek.map((c) => (
+                <TaskRow key={c.id} card={c} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Recently Updated */}
+        {recent.length > 0 && (
+          <section className="mt-8 mb-8">
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-sm font-semibold text-ink-800 flex items-center gap-2">
+                Recently Updated{" "}
+                <span className="text-ink-400 font-medium">
+                  {recent.length}
+                </span>
+              </h2>
+              <span className="text-xs text-ink-400">Last 7 days</span>
+            </div>
+            <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
+              {recent.map((c) => (
                 <TaskRow key={c.id} card={c} />
               ))}
             </div>

@@ -68,6 +68,115 @@ export async function getRecurringCardsByWorkspace(
   }));
 }
 
+// ——— Calendar: lightweight rows for cards with due dates in a workspace ———
+export interface CalendarCardRow {
+  id: string;
+  title: string;
+  priority: Priority;
+  dueDate: string; // ISO
+  columnId: string;
+  columnName: string;
+  boardId: string;
+  boardName: string;
+  isRecurring: boolean;
+  done: boolean;
+  assignees: UserLite[];
+}
+
+export async function getCardsWithDueDateByWorkspace(
+  workspaceId: string,
+): Promise<CalendarCardRow[]> {
+  const rows = await prisma.card.findMany({
+    where: {
+      dueDate: { not: null },
+      column: { board: { workspaceId } },
+    },
+    include: {
+      column: {
+        select: {
+          id: true,
+          name: true,
+          board: { select: { id: true, name: true } },
+        },
+      },
+      assignees: { include: { user: true } },
+    },
+    orderBy: { dueDate: "asc" },
+  });
+  return rows.map((c) => ({
+    id: c.id,
+    title: c.title,
+    priority: c.priority as Priority,
+    dueDate: c.dueDate!.toISOString(),
+    columnId: c.columnId,
+    columnName: c.column.name,
+    boardId: c.column.board.id,
+    boardName: c.column.board.name,
+    isRecurring: c.isRecurring,
+    done: c.column.name.toLowerCase() === "done",
+    assignees: c.assignees.map((a) => toUserLite(a.user)),
+  }));
+}
+
+// First board's "To Do" column in a workspace, used as the quick-add target
+// for calendar empty-date taps. Falls back to the first column of the first
+// board if no "To Do" exists.
+export interface QuickAddTarget {
+  boardId: string;
+  boardName: string;
+  columnId: string;
+  columnName: string;
+}
+
+export async function getQuickAddTargetForWorkspace(
+  workspaceId: string,
+): Promise<QuickAddTarget | null> {
+  const board = await prisma.board.findFirst({
+    where: { workspaceId },
+    orderBy: { position: "asc" },
+    select: {
+      id: true,
+      name: true,
+      columns: {
+        orderBy: { position: "asc" },
+        select: { id: true, name: true },
+      },
+    },
+  });
+  if (!board || board.columns.length === 0) return null;
+  const todo =
+    board.columns.find((c) => c.name.toLowerCase() === "to do") ??
+    board.columns[0];
+  return {
+    boardId: board.id,
+    boardName: board.name,
+    columnId: todo.id,
+    columnName: todo.name,
+  };
+}
+
+// Recently updated cards across every workspace the user belongs to.
+// Used by the dashboard's "Recently Updated" section.
+export async function getRecentlyUpdatedCardsForUser(
+  userId: string,
+  opts: { sinceDays?: number; limit?: number } = {},
+): Promise<CardView[]> {
+  const sinceDays = opts.sinceDays ?? 7;
+  const limit = opts.limit ?? 6;
+  const since = new Date();
+  since.setDate(since.getDate() - sinceDays);
+  const cards = await prisma.card.findMany({
+    where: {
+      updatedAt: { gte: since },
+      column: { board: { workspace: { members: { some: { userId } } } } },
+    },
+    include: CARD_INCLUDE,
+    orderBy: { updatedAt: "desc" },
+    take: limit,
+  });
+  return cards.map(toCardView);
+}
+
 // All cards assigned to a given user, across every workspace they're in.
 export async function getCardsAssignedToUser(
   userId: string,
