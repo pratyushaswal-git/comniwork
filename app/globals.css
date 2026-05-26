@@ -2,6 +2,100 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tiptap content styles — `.prose-tiptap` is set on the editor's root by
+   NoteEditor.tsx. Tailwind's preflight resets list/heading defaults, so
+   we restore enough for rich-text to render naturally inside notes. */
+.prose-tiptap h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 0.75em 0 0.4em;
+  line-height: 1.25;
+}
+.prose-tiptap h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 0.75em 0 0.35em;
+  line-height: 1.3;
+}
+.prose-tiptap h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0.7em 0 0.3em;
+  line-height: 1.35;
+}
+.prose-tiptap p {
+  margin: 0.35em 0;
+}
+.prose-tiptap ul,
+.prose-tiptap ol {
+  padding-left: 1.5em;
+  margin: 0.4em 0;
+}
+.prose-tiptap ul {
+  list-style: disc;
+}
+.prose-tiptap ol {
+  list-style: decimal;
+}
+.prose-tiptap ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25em;
+}
+.prose-tiptap ul[data-type="taskList"] li {
+  display: flex;
+  gap: 0.5em;
+  align-items: flex-start;
+}
+.prose-tiptap ul[data-type="taskList"] li > label {
+  margin-top: 0.2em;
+}
+.prose-tiptap ul[data-type="taskList"] li > div {
+  flex: 1;
+}
+.prose-tiptap blockquote {
+  border-left: 3px solid #e2e8f0;
+  padding-left: 0.75em;
+  color: #475569;
+  margin: 0.6em 0;
+  font-style: italic;
+}
+.prose-tiptap pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 8px;
+  padding: 0.8em 1em;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.85em;
+  overflow-x: auto;
+  margin: 0.6em 0;
+}
+.prose-tiptap code {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.85em;
+}
+.prose-tiptap pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.prose-tiptap a {
+  color: #4f46e5;
+  text-decoration: underline;
+}
+/* Placeholder text via @tiptap/extension-placeholder */
+.prose-tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
 html,
 body {
   background: #f8fafc;
