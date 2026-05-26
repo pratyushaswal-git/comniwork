@@ -7,6 +7,7 @@ import {
   reorderCards,
   type ReorderColumnInput,
 } from "@/lib/data/cards";
+import { notifyCardDone } from "@/lib/data/notifications";
 
 // POST /api/cards/reorder
 // Body: { columns: [{ columnId: string, cardIds: string[] }] }
@@ -57,18 +58,21 @@ export async function POST(req: NextRequest) {
 
     await reorderCards(columns);
 
-    // Log cross-column moves.
+    // Log cross-column moves + fan out CARD_MOVED → "Done" notifications.
     for (const c of columns) {
+      const destName = destColNames.get(c.columnId) ?? "another column";
+      const intoDone = destName.toLowerCase() === "done";
       for (const cardId of c.cardIds) {
         const prevCol = beforeColMap.get(cardId);
         if (prevCol && prevCol !== c.columnId) {
           await logActivity({
             cardId,
             userId: user.id,
-            action: `moved this to "${
-              destColNames.get(c.columnId) ?? "another column"
-            }"`,
+            action: `moved this to "${destName}"`,
           });
+          if (intoDone) {
+            await notifyCardDone({ cardId, actorId: user.id });
+          }
         }
       }
     }

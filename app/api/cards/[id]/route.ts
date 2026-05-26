@@ -18,6 +18,7 @@ import {
   updateCard,
 } from "@/lib/data/cards";
 import { setCardLabels } from "@/lib/data/labels";
+import { notifyAssigned, notifyCardDone } from "@/lib/data/notifications";
 import type { Priority } from "@/types";
 
 const ALLOWED_PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -165,6 +166,13 @@ export async function PATCH(
         : "cleared the due date";
       await logActivity({ cardId, userId, action });
     }
+    if (
+      updates.columnId &&
+      updates.columnId !== before.columnId &&
+      newColumnName?.toLowerCase() === "done"
+    ) {
+      await notifyCardDone({ cardId, actorId: userId });
+    }
     if (assigneeIds) {
       const beforeIds = before.assignees.map((a) => a.user.id);
       const beforeMap = new Map(
@@ -172,6 +180,13 @@ export async function PATCH(
       );
       const added = assigneeIds.filter((u) => !beforeIds.includes(u));
       const removed = beforeIds.filter((u) => !assigneeIds.includes(u));
+      if (added.length > 0) {
+        await notifyAssigned({
+          cardId,
+          actorId: userId,
+          addedUserIds: added,
+        });
+      }
       if (added.length || removed.length) {
         // Fetch names for added users.
         const addedUsers = added.length

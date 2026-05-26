@@ -9,6 +9,7 @@ import {
 import { canEditCard, getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createComment, parseMentions } from "@/lib/data/comments";
+import { renderMentionEmail, sendEmail } from "@/lib/email";
 
 // POST /api/comments  { cardId, content }
 export async function POST(req: NextRequest) {
@@ -68,6 +69,26 @@ export async function POST(req: NextRequest) {
             linkTo,
           })),
         });
+
+        // Best-effort outbound email (no-ops if RESEND_API_KEY isn't set).
+        const appBase =
+          process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+        const recipientRows = await prisma.user.findMany({
+          where: { id: { in: mentionedIds } },
+          select: { id: true, email: true, name: true },
+        });
+        for (const r of recipientRows) {
+          if (!r.email) continue;
+          const { subject, html, text } = renderMentionEmail({
+            to: r.email,
+            recipientName: r.name,
+            authorName: user.name,
+            cardTitle: card.title,
+            excerpt: content,
+            appUrl: `${appBase}${linkTo}`,
+          });
+          void sendEmail({ to: r.email, subject, html, text });
+        }
       }
     }
 

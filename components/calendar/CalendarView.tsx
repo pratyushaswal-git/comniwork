@@ -323,7 +323,7 @@ export function CalendarView({
               {selectedEvents.length !== 1 ? "s" : ""} due
             </div>
           </div>
-          <div className="flex-1 md:overflow-y-auto p-4 space-y-2 min-h-0">
+          <div className="md:flex-1 md:overflow-y-auto p-4 space-y-2 md:min-h-0">
             {selectedEvents.length === 0 && (
               <div className="text-center text-[12px] text-ink-400 py-10">
                 Nothing scheduled.

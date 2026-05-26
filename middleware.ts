@@ -37,7 +37,8 @@ export async function middleware(request: NextRequest) {
   // Endpoints that authenticate themselves (e.g. the Vercel cron uses
   // an Authorization: Bearer <CRON_SECRET> header instead of a session)
   // must bypass the redirect-to-login gate.
-  const isSelfAuthed = path === "/api/recurring/run";
+  const isSelfAuthed =
+    path === "/api/recurring/run" || path === "/api/notifications/sweep";
   const isPublic = isAuthPage || path === "/" || isSelfAuthed;
 
   if (!user && !isPublic) {

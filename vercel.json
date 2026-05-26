@@ -5,6 +5,10 @@
     {
       "path": "/api/recurring/run",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/notifications/sweep",
+      "schedule": "15 6 * * *"
     }
   ]
 }

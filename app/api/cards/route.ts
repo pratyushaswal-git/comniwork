@@ -3,6 +3,7 @@ import { fail, forbidden, ok, serverError, unauthorized } from "@/lib/api";
 import { canEditColumn, getCurrentUser } from "@/lib/auth";
 import { logActivity } from "@/lib/data/activity";
 import { createCard } from "@/lib/data/cards";
+import { notifyAssigned } from "@/lib/data/notifications";
 import type { Priority } from "@/types";
 
 const ALLOWED_PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -48,6 +49,13 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       action: `created this card`,
     });
+    if (assigneeIds && assigneeIds.length > 0) {
+      await notifyAssigned({
+        cardId: card.id,
+        actorId: user.id,
+        addedUserIds: assigneeIds,
+      });
+    }
     return ok(card);
   } catch (e) {
     return serverError(e);
