@@ -22,15 +22,19 @@ function CardBody({ card }: { card: CardView }) {
   return (
     <>
       {card.isRecurring && (
-        <div
-          className="absolute top-2 right-2 text-ink-400"
-          title={card.recurringRule || "Recurring"}
+        <span
+          className="absolute top-2 right-2 inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 border border-indigo-100 rounded px-1.5 py-[2px]"
+          title={card.recurringRule ?? "Recurring template"}
         >
-          <I.Repeat size={13} />
-        </div>
+          <I.Repeat size={9} /> Template
+        </span>
       )}
 
-      <div className="flex items-center gap-1.5 flex-wrap pr-5">
+      <div
+        className={`flex items-center gap-1.5 flex-wrap ${
+          card.isRecurring ? "pr-[78px]" : "pr-5"
+        }`}
+      >
         <PriorityBadge priority={card.priority} />
         {card.labels.map((l) => (
           <LabelPill key={l.id} label={l} />

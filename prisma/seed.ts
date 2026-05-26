@@ -159,7 +159,7 @@ async function main() {
       priority: "HIGH",
       dueDate: "2026-05-23",
       isRecurring: true,
-      recurringRule: "EVERY_FRIDAY",
+      recurringRule: "WEEKLY",
       assignees: ["maya"],
       labels: ["client", "ops"],
       comments: [

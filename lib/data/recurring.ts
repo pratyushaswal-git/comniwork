@@ -1,5 +1,6 @@
 import type { Card } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { logActivity } from "./activity";
 
 // Recurrence rules supported per CLAUDE.md spec.
 export const RECURRING_RULES = [
@@ -171,7 +172,50 @@ export async function spawnRecurringCard(
       data: { lastRecurredAt: now },
     }),
   ]);
+
+  // Activity row on the new spawn. The scheduler has no signed-in user, so
+  // we attribute the action to the template's first assignee (the most
+  // meaningful actor). If the template has no assignees, fall back to any
+  // workspace member; if that also fails (unlikely), skip the log — the
+  // helper is best-effort anyway.
+  const actorId =
+    template.assignees[0]?.userId ?? (await firstWorkspaceMember(templateId));
+  if (actorId) {
+    await logActivity({
+      cardId: created.id,
+      userId: actorId,
+      action: "created by recurring schedule",
+    });
+  }
   return created;
+}
+
+async function firstWorkspaceMember(
+  templateCardId: string,
+): Promise<string | null> {
+  const row = await prisma.card.findUnique({
+    where: { id: templateCardId },
+    select: {
+      column: {
+        select: {
+          board: {
+            select: {
+              workspace: {
+                select: {
+                  members: {
+                    select: { userId: true },
+                    orderBy: { joinedAt: "asc" },
+                    take: 1,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  return row?.column.board.workspace.members[0]?.userId ?? null;
 }
 
 // Walk every active recurring card across the system and spawn any that
