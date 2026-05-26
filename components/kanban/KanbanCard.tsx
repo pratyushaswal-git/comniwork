@@ -135,6 +135,7 @@ export function SortableKanbanCard({
       {...sortable.attributes}
       {...sortable.listeners}
       onClick={() => onOpen(card.id)}
+      data-card-id={card.id}
       className="kcard bg-white rounded-lg border border-ink-200 p-3 shadow-card relative cursor-pointer"
     >
       <CardBody card={card} />

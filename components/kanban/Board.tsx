@@ -250,6 +250,12 @@ export function Board({ board, members }: BoardProps) {
 
   // The card currently being dragged — used for the DragOverlay preview.
   const [activeCard, setActiveCard] = useState<CardView | null>(null);
+  // Captured pixel width of the source card at drag-start. The DragOverlay
+  // positions itself at the source's coordinates and follows the pointer
+  // delta from there, so its visible width MUST match the source — otherwise
+  // the overlay drifts off the cursor (the symptom: card appears in the
+  // top-left corner, far from where you're dragging).
+  const [activeCardWidth, setActiveCardWidth] = useState<number | null>(null);
   // The column currently being dragged — tracked so DragOverlay can suppress
   // the floating-card preview during a column drag.
   const [, setActiveColumnId] = useState<string | null>(null);
@@ -408,15 +414,29 @@ export function Board({ board, members }: BoardProps) {
     const type = e.active.data.current?.type;
     if (type === "column") {
       setActiveCard(null);
+      setActiveCardWidth(null);
       setActiveColumnId(id);
     } else {
       setActiveColumnId(null);
       setActiveCard(cardLookup.get(id) ?? null);
+      // Measure the source card's rendered width so the DragOverlay can
+      // mirror it exactly. dnd-kit exposes the activator's rect on
+      // active.rect.current.initial — fall back to a DOM lookup if not.
+      const initial = e.active.rect.current.initial;
+      if (initial && initial.width > 0) {
+        setActiveCardWidth(initial.width);
+      } else {
+        const node = document.querySelector<HTMLElement>(
+          `[data-card-id="${id}"]`,
+        );
+        setActiveCardWidth(node?.getBoundingClientRect().width ?? null);
+      }
     }
   }
 
   async function handleDragEnd(e: DragEndEvent) {
     setActiveCard(null);
+    setActiveCardWidth(null);
     setActiveColumnId(null);
     const { active, over } = e;
     if (!over) return;
@@ -715,7 +735,11 @@ export function Board({ board, members }: BoardProps) {
         sensors={sensors}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
-        onDragCancel={() => setActiveCard(null)}
+        onDragCancel={() => {
+          setActiveCard(null);
+          setActiveCardWidth(null);
+          setActiveColumnId(null);
+        }}
       >
         {/* Desktop columns */}
         <div className="hidden md:flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
@@ -830,7 +854,9 @@ export function Board({ board, members }: BoardProps) {
         {mounted && (
           <DragOverlay>
             {activeCard ? (
-              <KanbanCard card={activeCard} onOpen={() => {}} preview />
+              <div style={activeCardWidth ? { width: activeCardWidth } : undefined}>
+                <KanbanCard card={activeCard} onOpen={() => {}} preview />
+              </div>
             ) : null}
           </DragOverlay>
         )}
