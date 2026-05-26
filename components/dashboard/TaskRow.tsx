@@ -28,8 +28,7 @@ export function TaskRow({ card }: { card: CardView }) {
   // We have to look up the destination column id from the board (we only
   // know the column *name* on the view-model), so this fetches the card
   // detail once to get availableColumns.
-  async function handleToggle(e: React.MouseEvent<HTMLButtonElement>) {
-    e.stopPropagation();
+  async function handleToggle() {
     if (toggling) return;
     setToggling(true);
     const wantsDone = !isDone;
@@ -68,15 +67,12 @@ export function TaskRow({ card }: { card: CardView }) {
 
   return (
     <div className="group flex items-center gap-3 px-4 py-3 hover:bg-ink-50 transition">
-      <button
-        type="button"
-        onClick={handleToggle}
-        disabled={toggling}
+      <div
+        className={`flex-shrink-0 ${toggling ? "opacity-60 pointer-events-none" : ""}`}
         aria-label={isDone ? "Mark as not done" : "Mark as done"}
-        className="flex-shrink-0 disabled:opacity-60"
       >
-        <Checkbox checked={isDone} />
-      </button>
+        <Checkbox checked={isDone} onChange={handleToggle} />
+      </div>
       <button
         type="button"
         onClick={goToCard}
