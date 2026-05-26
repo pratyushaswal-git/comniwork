@@ -48,10 +48,10 @@ export function TopBar({
         </kbd>
       </div>
 
-      {/* Spacer pushes actions right on mobile */}
+      {/* Spacer pushes actions right on mobile (search is hidden there) */}
       <div className="flex-1 md:hidden" />
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 ml-auto">
         <button
           onClick={onBellClick}
           aria-label="Notifications"

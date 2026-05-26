@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { signOut } from "@/app/(auth)/actions";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
@@ -22,6 +23,27 @@ export function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const [creatingWs, setCreatingWs] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the sidebar account menu when clicking outside or pressing Esc.
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    function onPointer(e: MouseEvent) {
+      if (!accountMenuRef.current?.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setAccountMenuOpen(false);
+    }
+    window.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [accountMenuOpen]);
 
   async function handleNewWorkspace() {
     if (creatingWs) return;
@@ -205,16 +227,29 @@ export function Sidebar({
 
       {/* User block */}
       <div
-        className={`mt-auto border-t border-white/[.06] ${
+        ref={accountMenuRef}
+        className={`mt-auto border-t border-white/[.06] relative ${
           collapsed ? "py-3 flex justify-center" : "p-3"
         }`}
       >
         {collapsed ? (
-          <Avatar member={member} size={32} />
-        ) : (
-          <div className="flex items-center gap-2.5 px-1">
+          <button
+            type="button"
+            onClick={() => setAccountMenuOpen((v) => !v)}
+            className="rounded-full hover:ring-2 hover:ring-white/20 transition"
+            aria-label="Account menu"
+          >
             <Avatar member={member} size={32} />
-            <div className="flex-1 min-w-0">
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAccountMenuOpen((v) => !v)}
+            className="w-full flex items-center gap-2.5 px-1 rounded-md hover:bg-white/5 transition py-1 -my-1"
+            aria-label="Account menu"
+          >
+            <Avatar member={member} size={32} />
+            <div className="flex-1 min-w-0 text-left">
               <div className="text-sm font-semibold truncate">
                 {user.name}
               </div>
@@ -222,8 +257,34 @@ export function Sidebar({
                 {user.email}
               </div>
             </div>
-            <button className="p-1.5 rounded-md hover:bg-white/10 text-indigo-200">
+            <span className="p-1.5 rounded-md text-indigo-200">
               <I.Settings size={16} />
+            </span>
+          </button>
+        )}
+
+        {accountMenuOpen && (
+          <div
+            className={`absolute z-40 bg-white text-ink-900 rounded-xl shadow-modal border border-ink-200 overflow-hidden anim-drawer ${
+              collapsed
+                ? "left-[calc(100%+8px)] bottom-2 w-56"
+                : "left-3 right-3 bottom-[calc(100%-8px)]"
+            }`}
+          >
+            <div className="px-3 py-3 border-b border-ink-100">
+              <div className="text-[13px] font-semibold truncate">
+                {user.name}
+              </div>
+              <div className="text-[11px] text-ink-500 truncate">
+                {user.email}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => signOut()}
+              className="w-full flex items-center gap-2 px-3 py-2.5 text-[13px] hover:bg-ink-50 font-medium"
+            >
+              <I.LogOut size={15} className="text-ink-500" /> Log out
             </button>
           </div>
         )}
