@@ -98,6 +98,37 @@ export async function canEditChecklist(
   return cl !== null;
 }
 
+// Comments are deletable / editable only by the author (members can
+// always READ them as part of card detail). Membership through
+// card → … → workspace is verified separately.
+export async function canEditComment(
+  userId: string,
+  commentId: string,
+): Promise<boolean> {
+  const c = await prisma.comment.findFirst({
+    where: { id: commentId, userId },
+    select: { id: true },
+  });
+  return c !== null;
+}
+
+// Attachments inherit membership through their card.
+export async function canEditAttachment(
+  userId: string,
+  attachmentId: string,
+): Promise<boolean> {
+  const a = await prisma.attachment.findFirst({
+    where: {
+      id: attachmentId,
+      card: {
+        column: { board: { workspace: { members: { some: { userId } } } } },
+      },
+    },
+    select: { id: true },
+  });
+  return a !== null;
+}
+
 export async function canEditLabel(
   userId: string,
   labelId: string,

@@ -136,6 +136,20 @@ export interface ActivityView {
   user: UserLite;
 }
 
+export interface CommentView {
+  id: string;
+  content: string;
+  createdAt: string;
+  user: UserLite;
+}
+
+export interface AttachmentView {
+  id: string;
+  name: string;
+  url: string;
+  createdAt: string;
+}
+
 export interface ChecklistItemView {
   id: string;
   text: string;
@@ -175,6 +189,8 @@ export interface CardDetail {
   assignees: UserLite[];
   labels: LabelView[];
   checklists: ChecklistView[];
+  comments: CommentView[];
+  attachments: AttachmentView[];
   activities: ActivityView[];
   createdAt: string; // ISO
   // Pickers
@@ -220,6 +236,13 @@ export async function getCardDetail(
         orderBy: { createdAt: "desc" },
         take: 20,
         include: { user: true },
+      },
+      comments: {
+        orderBy: { createdAt: "asc" },
+        include: { user: true },
+      },
+      attachments: {
+        orderBy: { createdAt: "asc" },
       },
     },
   });
@@ -275,6 +298,18 @@ export async function getCardDetail(
       action: a.action,
       createdAt: a.createdAt.toISOString(),
       user: toUserLite(a.user),
+    })),
+    comments: card.comments.map((c) => ({
+      id: c.id,
+      content: c.content,
+      createdAt: c.createdAt.toISOString(),
+      user: toUserLite(c.user),
+    })),
+    attachments: card.attachments.map((a) => ({
+      id: a.id,
+      name: a.name,
+      url: a.url,
+      createdAt: a.createdAt.toISOString(),
     })),
     createdAt: card.createdAt.toISOString(),
     members: wsMembers.map((m) => toUserLite(m.user)),

@@ -19,9 +19,11 @@ import { Workspace } from "@/components/ui/Workspace";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api-client";
 import type {
   ActivityView,
+  AttachmentView,
   CardDetail,
   ChecklistItemView,
   ChecklistView,
+  CommentView,
 } from "@/lib/data/cards";
 import type { LabelView } from "@/lib/data/view-models";
 import type { Priority } from "@/types";
@@ -308,6 +310,19 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
             progress={checklistProgress}
           />
 
+          {/* Comments */}
+          <section className="mt-7">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-500 mb-3">
+              Comments
+            </h3>
+            <CommentsSection
+              comments={detail.comments}
+              members={detail.members}
+              cardId={detail.id}
+              onChanged={refetch}
+            />
+          </section>
+
           {/* Activity */}
           <section className="mt-7">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-500 mb-3">
@@ -496,6 +511,14 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
                 </>
               )}
             </div>
+          </DetailRow>
+
+          <DetailRow label="Attachments">
+            <AttachmentsEditor
+              attachments={detail.attachments}
+              cardId={detail.id}
+              onChanged={refetch}
+            />
           </DetailRow>
 
           <DetailRow label="Move to column">
@@ -727,40 +750,16 @@ function LabelsEditor({
               No labels yet.
             </div>
           )}
-          {availableLabels.map((l) => {
-            const attached = attachedIds.has(l.id);
-            return (
-              <div
-                key={l.id}
-                className="group flex items-center gap-2 px-1 py-1 rounded hover:bg-ink-50"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggle(l.id)}
-                  className="flex items-center gap-2 flex-1 text-left"
-                >
-                  <span
-                    className="w-3 h-3 rounded"
-                    style={{ background: l.color }}
-                  />
-                  <span className="text-[12.5px] text-ink-800 flex-1">
-                    {l.name}
-                  </span>
-                  {attached && (
-                    <I.Check size={12} className="text-indigo-600" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void deleteLabel(l.id)}
-                  className="opacity-0 group-hover:opacity-100 p-0.5 text-ink-400 hover:text-rose-500"
-                  title="Delete label"
-                >
-                  <I.X size={11} />
-                </button>
-              </div>
-            );
-          })}
+          {availableLabels.map((l) => (
+            <LabelPickerRow
+              key={l.id}
+              label={l}
+              attached={attachedIds.has(l.id)}
+              onToggle={() => toggle(l.id)}
+              onDelete={() => void deleteLabel(l.id)}
+              onChanged={onWorkspaceLabelsChanged}
+            />
+          ))}
 
           <div className="mt-2 pt-2 border-t border-ink-100">
             <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500 px-1 pb-1">
@@ -811,6 +810,449 @@ function LabelsEditor({
       )}
     </div>
   );
+}
+
+function LabelPickerRow({
+  label,
+  attached,
+  onToggle,
+  onDelete,
+  onChanged,
+}: {
+  label: LabelView;
+  attached: boolean;
+  onToggle: () => void;
+  onDelete: () => void;
+  onChanged: () => Promise<CardDetail | null>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(label.name);
+  const [color, setColor] = useState(label.color);
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    const trimmed = name.trim();
+    if (!trimmed || saving) return;
+    if (trimmed === label.name && color === label.color) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    const res = await apiPatch(`/api/labels/${label.id}`, {
+      name: trimmed,
+      color,
+    });
+    setSaving(false);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    setEditing(false);
+    await onChanged();
+  }
+
+  if (editing) {
+    return (
+      <div className="px-1 py-1 rounded bg-ink-50 space-y-1.5">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void save();
+            }
+            if (e.key === "Escape") setEditing(false);
+          }}
+          className="w-full text-[12px] bg-white border border-ink-200 focus:border-indigo-600 rounded px-2 py-1 outline-none"
+        />
+        <div className="flex items-center gap-1 flex-wrap">
+          {LABEL_PALETTE.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setColor(c)}
+              className={`w-5 h-5 rounded border-2 ${
+                color === c ? "border-ink-700" : "border-transparent"
+              }`}
+              style={{ background: c }}
+            />
+          ))}
+        </div>
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            onClick={save}
+            disabled={!name.trim() || saving}
+            className="flex-1 text-[11px] font-semibold bg-indigo-600 text-white rounded px-2 py-1 hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {saving ? "Saving…" : "Save"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setName(label.name);
+              setColor(label.color);
+              setEditing(false);
+            }}
+            className="text-[11px] text-ink-500 hover:text-ink-700 px-2"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="group flex items-center gap-2 px-1 py-1 rounded hover:bg-ink-50">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex items-center gap-2 flex-1 text-left"
+      >
+        <span
+          className="w-3 h-3 rounded"
+          style={{ background: label.color }}
+        />
+        <span className="text-[12.5px] text-ink-800 flex-1">{label.name}</span>
+        {attached && <I.Check size={12} className="text-indigo-600" />}
+      </button>
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="opacity-0 group-hover:opacity-100 p-0.5 text-ink-400 hover:text-indigo-600"
+        title="Edit label"
+      >
+        <I.Pencil size={11} />
+      </button>
+      <button
+        type="button"
+        onClick={onDelete}
+        className="opacity-0 group-hover:opacity-100 p-0.5 text-ink-400 hover:text-rose-500"
+        title="Delete label"
+      >
+        <I.X size={11} />
+      </button>
+    </div>
+  );
+}
+
+// ——— Attachments ———
+function AttachmentsEditor({
+  attachments,
+  cardId,
+  onChanged,
+}: {
+  attachments: AttachmentView[];
+  cardId: string;
+  onChanged: () => Promise<CardDetail | null>;
+}) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  async function handleFiles(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    let lastError: string | null = null;
+    for (const file of Array.from(files)) {
+      const form = new FormData();
+      form.set("file", file);
+      try {
+        const res = await fetch(`/api/cards/${cardId}/attachments`, {
+          method: "POST",
+          body: form,
+        });
+        const json = (await res.json().catch(() => null)) as {
+          error: string | null;
+        } | null;
+        if (!res.ok || !json || json.error) {
+          lastError = json?.error ?? `Upload failed (${res.status})`;
+        }
+      } catch (e) {
+        lastError = e instanceof Error ? e.message : "Upload failed";
+      }
+    }
+    setUploading(false);
+    if (lastError) window.alert(lastError);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    await onChanged();
+  }
+
+  async function remove(id: string) {
+    if (!window.confirm("Delete this attachment?")) return;
+    const res = await apiDelete(`/api/attachments/${id}`);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    await onChanged();
+  }
+
+  return (
+    <div className="space-y-1.5">
+      {attachments.map((a) => (
+        <div
+          key={a.id}
+          className="bg-white border border-ink-200 rounded-md px-2.5 py-2 flex items-center gap-2"
+        >
+          <div className="w-8 h-8 rounded bg-ink-100 flex items-center justify-center flex-shrink-0">
+            <I.Paperclip size={14} className="text-ink-500" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <a
+              href={a.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-ink-800 font-medium truncate block hover:text-indigo-600"
+            >
+              {a.name}
+            </a>
+            <div className="text-[10px] text-ink-500">
+              added {timeAgo(a.createdAt)}
+            </div>
+          </div>
+          <a
+            href={a.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-1 rounded hover:bg-ink-100 text-ink-500"
+            title="Open / Download"
+          >
+            <I.Download size={14} />
+          </a>
+          <button
+            type="button"
+            onClick={() => void remove(a.id)}
+            className="p-1 rounded hover:bg-ink-100 text-ink-400 hover:text-rose-500"
+            title="Delete"
+          >
+            <I.X size={13} />
+          </button>
+        </div>
+      ))}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        onChange={(e) => void handleFiles(e.target.files)}
+        className="hidden"
+      />
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={uploading}
+        className="text-[11px] text-ink-500 hover:text-indigo-600 inline-flex items-center gap-1 disabled:opacity-60"
+      >
+        <I.PlusSm /> {uploading ? "Uploading…" : "Add file"}
+      </button>
+    </div>
+  );
+}
+
+// ——— Comments ———
+function CommentsSection({
+  comments,
+  members,
+  cardId,
+  onChanged,
+}: {
+  comments: CommentView[];
+  members: { id: string; name: string; color: string }[];
+  cardId: string;
+  onChanged: () => Promise<CardDetail | null>;
+}) {
+  const [draft, setDraft] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  function handleDraftChange(value: string) {
+    setDraft(value);
+    const sel = textareaRef.current?.selectionStart ?? value.length;
+    const upToCursor = value.slice(0, sel);
+    const m = /@([A-Za-z][A-Za-z0-9 _.-]{0,40})$/.exec(upToCursor);
+    setMentionQuery(m ? m[1].toLowerCase() : null);
+  }
+
+  const mentionMatches = useMemo(() => {
+    if (mentionQuery === null) return [];
+    return members
+      .filter((m) => m.name.toLowerCase().startsWith(mentionQuery))
+      .slice(0, 5);
+  }, [mentionQuery, members]);
+
+  function insertMention(name: string) {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const sel = ta.selectionStart;
+    const before = draft.slice(0, sel);
+    const after = draft.slice(sel);
+    const replaced = before.replace(/@([A-Za-z][A-Za-z0-9 _.-]{0,40})$/, `@${name} `);
+    const next = replaced + after;
+    setDraft(next);
+    setMentionQuery(null);
+    requestAnimationFrame(() => {
+      ta.focus();
+      const pos = replaced.length;
+      ta.setSelectionRange(pos, pos);
+    });
+  }
+
+  async function submit() {
+    const content = draft.trim();
+    if (!content || posting) return;
+    setPosting(true);
+    const res = await apiPost("/api/comments", { cardId, content });
+    setPosting(false);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    setDraft("");
+    await onChanged();
+  }
+
+  async function removeComment(id: string) {
+    if (!window.confirm("Delete this comment?")) return;
+    const res = await apiDelete(`/api/comments/${id}`);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    await onChanged();
+  }
+
+  return (
+    <div>
+      <ul className="space-y-4">
+        {comments.length === 0 && (
+          <li className="text-[12px] text-ink-400 italic">No comments yet.</li>
+        )}
+        {comments.map((c) => (
+          <li key={c.id} className="flex gap-3 group">
+            <Avatar member={c.user} size={28} />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-baseline gap-2">
+                <strong className="text-[13px] font-semibold">
+                  {c.user.name}
+                </strong>
+                <span className="text-[11px] text-ink-400">
+                  {timeAgo(c.createdAt)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void removeComment(c.id)}
+                  className="ml-auto opacity-0 group-hover:opacity-100 text-[11px] text-ink-400 hover:text-rose-500"
+                  title="Delete (author only)"
+                >
+                  Delete
+                </button>
+              </div>
+              <div className="text-[13.5px] text-ink-700 mt-0.5 whitespace-pre-wrap break-words">
+                {renderCommentContent(c.content, members)}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-5 flex gap-3 items-start">
+        <div className="w-7 h-7 rounded-full bg-ink-200 flex-shrink-0" />
+        <div className="flex-1 relative">
+          <textarea
+            ref={textareaRef}
+            value={draft}
+            onChange={(e) => handleDraftChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                (e.metaKey || e.ctrlKey) &&
+                draft.trim()
+              ) {
+                e.preventDefault();
+                void submit();
+              }
+              if (e.key === "Escape") setMentionQuery(null);
+            }}
+            rows={2}
+            placeholder="Add a comment… (use @ to mention)"
+            className="w-full text-[13.5px] bg-ink-50 focus:bg-white border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg px-3 py-2 outline-none resize-none transition"
+          />
+          <button
+            type="button"
+            onClick={submit}
+            disabled={!draft.trim() || posting}
+            className={`absolute right-2 bottom-2 inline-flex items-center gap-1.5 text-[12px] font-semibold rounded-md px-2.5 py-1.5 ${
+              draft.trim() && !posting
+                ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                : "bg-ink-100 text-ink-400"
+            }`}
+          >
+            <I.Send size={12} /> {posting ? "Sending…" : "Send"}
+          </button>
+
+          {mentionMatches.length > 0 && (
+            <div className="absolute left-0 right-0 bottom-full mb-1 bg-white border border-ink-200 rounded-lg shadow-modal z-10 max-h-[180px] overflow-y-auto">
+              {mentionMatches.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => insertMention(m.name)}
+                  className="w-full flex items-center gap-2 px-2 py-1.5 text-[12.5px] hover:bg-ink-50"
+                >
+                  <Avatar member={m} size={20} />
+                  <span className="text-ink-800 font-medium">{m.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="text-[10.5px] text-ink-400 mt-1.5 ml-10">
+        Tip: ⌘/Ctrl+Enter to send
+      </div>
+    </div>
+  );
+}
+
+// Render comment text with @Name mentions highlighted as indigo chips.
+function renderCommentContent(
+  text: string,
+  members: { id: string; name: string }[],
+): ReactNode[] {
+  if (members.length === 0) return [text];
+  const sorted = [...members].sort((a, b) => b.name.length - a.name.length);
+  const parts: ReactNode[] = [];
+  let i = 0;
+  let keyCounter = 0;
+  while (i < text.length) {
+    const at = text.indexOf("@", i);
+    if (at === -1) {
+      parts.push(text.slice(i));
+      break;
+    }
+    if (at > i) parts.push(text.slice(i, at));
+    const tail = text.slice(at + 1);
+    const match = sorted.find((m) =>
+      tail.toLowerCase().startsWith(m.name.toLowerCase()),
+    );
+    if (match) {
+      parts.push(
+        <span
+          key={`m${keyCounter++}`}
+          className="text-indigo-600 font-semibold bg-indigo-50 rounded px-1"
+        >
+          @{match.name}
+        </span>,
+      );
+      i = at + 1 + match.name.length;
+    } else {
+      parts.push("@");
+      i = at + 1;
+    }
+  }
+  return parts;
 }
 
 // ——— Activity feed ———
