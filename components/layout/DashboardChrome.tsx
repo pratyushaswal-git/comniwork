@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ScratchpadFAB } from "@/components/notes/ScratchpadFAB";
 import type { WorkspaceLite } from "@/lib/data/workspaces";
 import type { ChromeUser } from "@/types";
 import { MobileNav } from "./MobileNav";
@@ -41,6 +42,8 @@ export function DashboardChrome({
         workspaces={workspaces}
         onNotifClick={() => setNotifOpen(true)}
       />
+
+      <ScratchpadFAB workspaces={workspaces} />
     </div>
   );
 }
