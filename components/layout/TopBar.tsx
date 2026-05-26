@@ -8,13 +8,13 @@ import { Wordmark } from "@/components/ui/Wordmark";
 import { avatarColor } from "@/lib/utils";
 import type { ChromeUser } from "@/types";
 
-const NOTIF_COUNT = 3;
-
 export function TopBar({
   user,
+  unreadCount,
   onBellClick,
 }: {
   user: ChromeUser;
+  unreadCount: number;
   onBellClick: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -58,9 +58,9 @@ export function TopBar({
           className="relative p-2 rounded-md text-ink-600 hover:bg-ink-100"
         >
           <I.Bell size={18} />
-          {NOTIF_COUNT > 0 && (
+          {unreadCount > 0 && (
             <span className="absolute top-1 right-1 bg-rose-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
-              {NOTIF_COUNT}
+              {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
         </button>

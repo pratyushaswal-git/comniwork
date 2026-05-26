@@ -1,193 +1,91 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { I } from "@/components/icons";
-import { Avatar } from "@/components/ui/Avatar";
-import { Workspace } from "@/components/ui/Workspace";
-import { TEAM_MAP } from "@/lib/mock-data";
+import { apiGet, apiPatch, apiPost } from "@/lib/api-client";
+import type { NotificationRow } from "@/lib/data/notifications";
 
-type NotifType =
-  | "assign"
-  | "mention"
-  | "due"
-  | "move"
-  | "comment"
-  | "recurring";
-
-interface NotifItem {
-  id: number;
-  type: NotifType;
-  from: string | null;
-  text: string;
-  target: string;
-  when: string;
-  read: boolean;
-  subtitle?: string;
-  board: string;
+interface NotificationsDropdownProps {
+  onClose: () => void;
+  // Bubbles up so the bell badge can stay in sync.
+  onUnreadCountChange?: (count: number) => void;
 }
 
-const NOTIFS_INITIAL: NotifItem[] = [
-  {
-    id: 1,
-    type: "assign",
-    from: "maya",
-    text: "assigned you to ",
-    target: "Review proposal draft",
-    when: "10 min ago",
-    read: false,
-    board: "Client Projects",
-  },
-  {
-    id: 2,
-    type: "mention",
-    from: "riya",
-    text: "mentioned you in a comment on ",
-    target: "Design homepage mockup",
-    when: "1 hour ago",
-    read: false,
-    board: "Client Projects",
-  },
-  {
-    id: 3,
-    type: "due",
-    from: null,
-    text: "",
-    target: "Send weekly report to client",
-    when: "2 hours ago",
-    read: false,
-    subtitle: "is due tomorrow",
-    board: "Client Projects",
-  },
-  {
-    id: 4,
-    type: "move",
-    from: "dev",
-    text: "moved ",
-    target: "SEO audit for client site",
-    when: "1 day ago",
-    read: true,
-    subtitle: "to Done",
-    board: "Client Projects",
-  },
-  {
-    id: 5,
-    type: "comment",
-    from: "sam",
-    text: "commented on ",
-    target: "Design homepage mockup",
-    when: "2 days ago",
-    read: true,
-    board: "Client Projects",
-  },
-  {
-    id: 6,
-    type: "recurring",
-    from: null,
-    text: "",
-    target: "Team sync meeting prep",
-    when: "3 days ago",
-    read: true,
-    subtitle: "auto-generated for this week",
-    board: "Client Projects",
-  },
-];
+type FilterKey = "all" | "unread" | "mention";
 
-function NotifIcon({ type }: { type: NotifType }) {
-  const cfg: Record<NotifType, { bg: string; icon: ReactNode }> = {
-    assign: { bg: "#4F46E5", icon: <I.User size={11} /> },
-    mention: { bg: "#8B5CF6", icon: <I.Mention size={11} /> },
-    due: { bg: "#F59E0B", icon: <I.Clock size={11} /> },
-    move: { bg: "#10B981", icon: <I.Move size={11} /> },
-    comment: { bg: "#3B82F6", icon: <I.Comment size={11} /> },
-    recurring: { bg: "#F43F5E", icon: <I.Repeat size={11} /> },
-  };
-  const c = cfg[type];
-  return (
-    <div
-      style={{ background: c.bg }}
-      className="w-5 h-5 rounded-full flex items-center justify-center text-white absolute -bottom-1 -right-1 ring-2 ring-white"
-    >
-      {c.icon}
-    </div>
-  );
+// Icon + color treatment per notification.type. Falls back to a neutral
+// indigo bell for anything unrecognised.
+function typeBadge(type: string): {
+  bg: string;
+  fg: string;
+  icon: typeof I.Bell;
+} {
+  switch (type) {
+    case "MENTIONED":
+      return {
+        bg: "bg-indigo-500/15",
+        fg: "text-indigo-600",
+        icon: I.Mention ?? I.Bell,
+      };
+    case "ASSIGNED":
+      return { bg: "bg-emerald-500/15", fg: "text-emerald-600", icon: I.User };
+    case "DUE_SOON":
+      return { bg: "bg-amber-500/15", fg: "text-amber-600", icon: I.Clock };
+    case "OVERDUE":
+      return {
+        bg: "bg-rose-500/15",
+        fg: "text-rose-500",
+        icon: I.AlertTri ?? I.Bell,
+      };
+    case "CARD_MOVED":
+      return { bg: "bg-sky-500/15", fg: "text-sky-600", icon: I.Move };
+    default:
+      return { bg: "bg-ink-100", fg: "text-ink-500", icon: I.Bell };
+  }
 }
 
-function NotifRow({
-  n,
-  onMark,
-}: {
-  n: NotifItem;
-  onMark: (id: number) => void;
-}) {
-  return (
-    <div
-      onClick={() => !n.read && onMark(n.id)}
-      className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition relative ${
-        n.read
-          ? "hover:bg-ink-50"
-          : "bg-indigo-600/[.03] hover:bg-indigo-600/[.06]"
-      }`}
-    >
-      {!n.read && (
-        <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-indigo-600" />
-      )}
-
-      <div className="relative flex-shrink-0">
-        {n.from ? (
-          <Avatar member={n.from} size={36} />
-        ) : (
-          <div className="w-9 h-9 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-500">
-            <I.Clock size={16} />
-          </div>
-        )}
-        <NotifIcon type={n.type} />
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <div className="text-[13px] text-ink-800 leading-snug">
-          {n.from && (
-            <strong className="font-semibold text-ink-900">
-              {TEAM_MAP[n.from]?.name}
-            </strong>
-          )}
-          {n.text && <span> {n.text}</span>}
-          {!n.from && (
-            <span className="font-semibold text-ink-900">
-              &quot;{n.target}&quot;
-            </span>
-          )}
-          {n.from && (
-            <strong className="font-semibold text-ink-900">
-              &quot;{n.target}&quot;
-            </strong>
-          )}
-          {n.subtitle && <span className="text-ink-600"> {n.subtitle}</span>}
-        </div>
-        <div className="flex items-center gap-2 mt-1 text-[11px] text-ink-500">
-          <span className="inline-flex items-center gap-1">
-            <Workspace name="Spark Agency" size={10} color="#4F46E5" /> {n.board}
-          </span>
-          <span className="text-ink-300">·</span>
-          <span>{n.when}</span>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1 flex-shrink-0">
-        {!n.read && (
-          <span className="w-2 h-2 rounded-full bg-indigo-600" />
-        )}
-        <button className="p-1.5 rounded-md hover:bg-white text-ink-400 hover:text-ink-700">
-          <I.ArrowR size={14} />
-        </button>
-      </div>
-    </div>
-  );
+function timeAgo(iso: string): string {
+  const t = new Date(iso).getTime();
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString();
 }
 
-export function NotificationsDropdown({ onClose }: { onClose: () => void }) {
-  const [notifs, setNotifs] = useState<NotifItem[]>(NOTIFS_INITIAL);
-  const [filter, setFilter] = useState<"all" | "unread" | "mention">("all");
+export function NotificationsDropdown({
+  onClose,
+  onUnreadCountChange,
+}: NotificationsDropdownProps) {
+  const [items, setItems] = useState<NotificationRow[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FilterKey>("all");
 
+  // ——— Initial fetch ———
+  useEffect(() => {
+    let ignore = false;
+    apiGet<{ items: NotificationRow[]; unreadCount: number }>(
+      "/api/notifications",
+    ).then((res) => {
+      if (ignore) return;
+      if (res.error || !res.data) {
+        setLoadError(res.error ?? "Failed to load notifications.");
+        return;
+      }
+      setItems(res.data.items);
+      onUnreadCountChange?.(res.data.unreadCount);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [onUnreadCountChange]);
+
+  // Esc to close
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -196,29 +94,50 @@ export function NotificationsDropdown({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const unread = notifs.filter((n) => !n.read).length;
-  const visible = notifs.filter((n) =>
+  const list = items ?? [];
+  const unread = list.filter((n) => !n.isRead).length;
+  const visible = list.filter((n) =>
     filter === "all"
       ? true
       : filter === "unread"
-        ? !n.read
-        : n.type === "mention",
+        ? !n.isRead
+        : n.type === "MENTIONED",
   );
 
-  const markOne = (id: number) =>
-    setNotifs((ns) =>
-      ns.map((n) => (n.id === id ? { ...n, read: true } : n)),
+  async function markOne(id: string) {
+    // Optimistic
+    setItems((prev) =>
+      (prev ?? []).map((n) => (n.id === id ? { ...n, isRead: true } : n)),
     );
-  const markAll = () =>
-    setNotifs((ns) => ns.map((n) => ({ ...n, read: true })));
+    onUnreadCountChange?.(Math.max(0, unread - 1));
+    const res = await apiPatch(`/api/notifications/${id}`);
+    if (res.error) {
+      // Refetch on failure to resync.
+      const r = await apiGet<{ items: NotificationRow[]; unreadCount: number }>(
+        "/api/notifications",
+      );
+      if (r.data) {
+        setItems(r.data.items);
+        onUnreadCountChange?.(r.data.unreadCount);
+      }
+    }
+  }
 
-  const tabs = [
-    { id: "all" as const, label: "All", count: notifs.length },
-    { id: "unread" as const, label: "Unread", count: unread },
+  async function markAll() {
+    setItems((prev) =>
+      (prev ?? []).map((n) => ({ ...n, isRead: true })),
+    );
+    onUnreadCountChange?.(0);
+    await apiPost("/api/notifications/mark-all-read");
+  }
+
+  const tabs: { id: FilterKey; label: string; count: number }[] = [
+    { id: "all", label: "All", count: list.length },
+    { id: "unread", label: "Unread", count: unread },
     {
-      id: "mention" as const,
+      id: "mention",
       label: "Mentions",
-      count: notifs.filter((n) => n.type === "mention").length,
+      count: list.filter((n) => n.type === "MENTIONED").length,
     },
   ];
 
@@ -248,8 +167,10 @@ export function NotificationsDropdown({ onClose }: { onClose: () => void }) {
                 )}
               </div>
               <button
+                type="button"
                 onClick={markAll}
-                className="text-[12px] font-semibold text-indigo-600 hover:underline"
+                disabled={unread === 0}
+                className="text-[12px] font-semibold text-indigo-600 hover:underline disabled:opacity-50 disabled:no-underline"
               >
                 Mark all read
               </button>
@@ -258,6 +179,7 @@ export function NotificationsDropdown({ onClose }: { onClose: () => void }) {
               {tabs.map((t) => (
                 <button
                   key={t.id}
+                  type="button"
                   onClick={() => setFilter(t.id)}
                   className={`text-[12px] font-semibold rounded-md px-2.5 py-1 ${
                     filter === t.id
@@ -269,37 +191,109 @@ export function NotificationsDropdown({ onClose }: { onClose: () => void }) {
                   <span className="text-ink-400 font-medium">{t.count}</span>
                 </button>
               ))}
-              <div className="flex-1" />
-              <button className="p-1 rounded hover:bg-ink-100 text-ink-500">
-                <I.Settings size={14} />
-              </button>
             </div>
           </div>
 
           {/* List */}
           <div className="overflow-y-auto divide-y divide-ink-100 flex-1">
-            {visible.length === 0 && (
+            {loadError && (
+              <div className="text-center text-[12.5px] text-rose-500 py-10 px-6">
+                {loadError}
+              </div>
+            )}
+            {!loadError && items === null && (
+              <div className="text-center text-[12px] text-ink-400 py-10 px-6">
+                Loading…
+              </div>
+            )}
+            {!loadError && items !== null && visible.length === 0 && (
               <div className="text-center text-[12px] text-ink-400 py-14 px-6">
                 <I.Check size={26} className="mx-auto text-emerald-500 mb-2" />
-                You&apos;re all caught up.
+                {filter === "all"
+                  ? "No notifications yet."
+                  : filter === "unread"
+                    ? "You're all caught up."
+                    : "No mentions."}
               </div>
             )}
             {visible.map((n) => (
-              <NotifRow key={n.id} n={n} onMark={markOne} />
+              <NotifRow key={n.id} n={n} onMark={markOne} onClose={onClose} />
             ))}
-          </div>
-
-          {/* Footer */}
-          <div className="px-4 py-2.5 border-t border-ink-100 bg-ink-50/60 flex items-center justify-between text-[12px]">
-            <button className="text-ink-500 hover:text-ink-800 font-medium">
-              View archive
-            </button>
-            <button className="text-indigo-600 font-semibold hover:underline">
-              Notification settings →
-            </button>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function NotifRow({
+  n,
+  onMark,
+  onClose,
+}: {
+  n: NotificationRow;
+  onMark: (id: string) => void;
+  onClose: () => void;
+}) {
+  const badge = typeBadge(n.type);
+  const Icon = badge.icon;
+
+  const body = (
+    <>
+      <div className="relative flex-shrink-0">
+        <div
+          className={`w-9 h-9 rounded-full flex items-center justify-center ${badge.bg} ${badge.fg}`}
+        >
+          <Icon size={15} />
+        </div>
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-[13px] text-ink-800 leading-snug break-words">
+          {n.message}
+        </div>
+        <div className="text-[11px] text-ink-500 mt-1">{timeAgo(n.createdAt)}</div>
+      </div>
+      <div className="flex items-center gap-1 flex-shrink-0">
+        {!n.isRead && (
+          <span className="w-2 h-2 rounded-full bg-indigo-600" />
+        )}
+      </div>
+    </>
+  );
+
+  const cls = `flex items-start gap-3 px-4 py-3 transition relative ${
+    !n.isRead ? "bg-indigo-600/[.03]" : ""
+  } hover:bg-ink-50 cursor-pointer`;
+
+  if (n.linkTo) {
+    return (
+      <Link
+        href={n.linkTo}
+        onClick={() => {
+          if (!n.isRead) onMark(n.id);
+          onClose();
+        }}
+        className={cls}
+      >
+        {!n.isRead && (
+          <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-indigo-600" />
+        )}
+        {body}
+      </Link>
+    );
+  }
+
+  return (
+    <div
+      onClick={() => {
+        if (!n.isRead) onMark(n.id);
+      }}
+      className={cls}
+    >
+      {!n.isRead && (
+        <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-indigo-600" />
+      )}
+      {body}
     </div>
   );
 }
