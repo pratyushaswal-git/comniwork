@@ -175,6 +175,45 @@ export function NotesWorkspace({
     setSelectedId(remaining[0]?.id ?? null);
   }
 
+  async function renameFolder(from: string, to: string) {
+    const res = await apiPost<{ moved: number }>("/api/notes/folders", {
+      workspaceId,
+      from,
+      to,
+    });
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    setNotes((prev) =>
+      sortNotes(prev.map((n) => (n.folder === from ? { ...n, folder: to } : n))),
+    );
+  }
+
+  async function deleteFolder(name: string) {
+    if (
+      !window.confirm(
+        `Delete folder "${name}"? Its notes will move to Uncategorized.`,
+      )
+    ) {
+      return;
+    }
+    const res = await apiPost<{ moved: number }>("/api/notes/folders", {
+      workspaceId,
+      from: name,
+      to: null,
+    });
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    setNotes((prev) =>
+      sortNotes(
+        prev.map((n) => (n.folder === name ? { ...n, folder: null } : n)),
+      ),
+    );
+  }
+
   // Group notes for the rail: pinned first, then by folder.
   const grouped = useMemo(() => groupNotes(notes), [notes]);
 
@@ -218,6 +257,22 @@ export function NotesWorkspace({
               notes={list}
               selectedId={selectedId}
               onSelect={setSelectedId}
+              folderName={folder}
+              onRenameFolder={
+                folder
+                  ? async (next) => {
+                      if (!next || next === folder) return;
+                      await renameFolder(folder, next);
+                    }
+                  : undefined
+              }
+              onDeleteFolder={
+                folder
+                  ? async () => {
+                      await deleteFolder(folder);
+                    }
+                  : undefined
+              }
             />
           ))}
           {notes.length === 0 && (
@@ -241,6 +296,13 @@ export function NotesWorkspace({
                 className="flex-1 min-w-0 text-[26px] font-bold tracking-tight bg-transparent border-none outline-none"
               />
               <div className="flex items-center gap-1">
+                <FolderPicker
+                  current={selected.folder}
+                  folders={allFolderNames(notes)}
+                  onChange={(next) =>
+                    void patchSelected({ folder: next ?? null })
+                  }
+                />
                 <button
                   type="button"
                   onClick={togglePinned}
@@ -314,19 +376,75 @@ function NoteGroup({
   notes,
   selectedId,
   onSelect,
+  folderName,
+  onRenameFolder,
+  onDeleteFolder,
 }: {
   label: string;
   icon: React.ReactNode;
   notes: NoteRow[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  folderName?: string | null;
+  onRenameFolder?: (next: string) => Promise<void>;
+  onDeleteFolder?: () => Promise<void>;
 }) {
+  const editable = !!folderName;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(folderName ?? "");
+
+  async function saveRename() {
+    const next = draft.trim();
+    setEditing(false);
+    if (!next || next === folderName) return;
+    await onRenameFolder?.(next);
+  }
+
   return (
-    <div>
+    <div className="group/grp">
       <div className="flex items-center gap-1.5 px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
         {icon}
-        {label}
+        {editing ? (
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={saveRename}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void saveRename();
+              } else if (e.key === "Escape") {
+                setDraft(folderName ?? "");
+                setEditing(false);
+              }
+            }}
+            className="bg-white border border-ink-200 rounded px-1 py-0 text-[10px] uppercase font-bold tracking-wider text-ink-700 outline-none focus:border-indigo-600"
+          />
+        ) : (
+          <span>{label}</span>
+        )}
         <span className="text-ink-400 font-medium">{notes.length}</span>
+        {editable && !editing && (
+          <span className="ml-auto opacity-0 group-hover/grp:opacity-100 flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              title="Rename folder"
+              className="p-0.5 hover:text-indigo-600"
+            >
+              <I.Pencil size={11} />
+            </button>
+            <button
+              type="button"
+              onClick={() => void onDeleteFolder?.()}
+              title="Delete folder"
+              className="p-0.5 hover:text-rose-500"
+            >
+              <I.X size={11} />
+            </button>
+          </span>
+        )}
       </div>
       <ul className="space-y-0.5">
         {notes.map((n) => (
@@ -353,6 +471,107 @@ function NoteGroup({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function allFolderNames(notes: NoteRow[]): string[] {
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const n of notes) {
+    if (n.folder && !seen.has(n.folder)) {
+      seen.add(n.folder);
+      list.push(n.folder);
+    }
+  }
+  return list.sort((a, b) => a.localeCompare(b));
+}
+
+function FolderPicker({
+  current,
+  folders,
+  onChange,
+}: {
+  current: string | null;
+  folders: string[];
+  onChange: (next: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  function chooseNew() {
+    const name = window.prompt("Folder name");
+    if (name === null) return;
+    const trimmed = name.trim();
+    setOpen(false);
+    onChange(trimmed === "" ? null : trimmed);
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        title="Move to folder"
+        className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-700 bg-white border border-ink-200 hover:border-ink-300 rounded-md px-2.5 py-1.5"
+      >
+        <I.Folder size={13} className="text-ink-400" />
+        {current ?? "Uncategorized"}
+        <I.Chevron size={11} className="text-ink-400" />
+      </button>
+      {open && (
+        <>
+          <div
+            className="fixed inset-0 z-30"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute right-0 top-[calc(100%+4px)] z-40 w-48 bg-white rounded-lg shadow-modal border border-ink-200 overflow-hidden py-1 max-h-[260px] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => {
+                onChange(null);
+                setOpen(false);
+              }}
+              className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-[12.5px] text-left hover:bg-ink-50 ${
+                current === null ? "bg-indigo-50 text-indigo-700" : "text-ink-800"
+              }`}
+            >
+              <I.Folder size={12} className="text-ink-400" />
+              Uncategorized
+              {current === null && (
+                <I.Check size={11} className="ml-auto text-indigo-600" />
+              )}
+            </button>
+            {folders.map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => {
+                  onChange(f);
+                  setOpen(false);
+                }}
+                className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-[12.5px] text-left hover:bg-ink-50 ${
+                  current === f ? "bg-indigo-50 text-indigo-700" : "text-ink-800"
+                }`}
+              >
+                <I.Folder size={12} className="text-ink-400" />
+                {f}
+                {current === f && (
+                  <I.Check size={11} className="ml-auto text-indigo-600" />
+                )}
+              </button>
+            ))}
+            <div className="border-t border-ink-100 mt-1 pt-1">
+              <button
+                type="button"
+                onClick={chooseNew}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-[12.5px] text-indigo-600 hover:bg-ink-50"
+              >
+                <I.PlusSm /> New folder…
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
