@@ -86,6 +86,7 @@ export function recurringIsDue(
 // `lastRecurredAt` is bumped to now in the same transaction.
 export async function spawnRecurringCard(
   templateId: string,
+  now: Date = new Date(),
 ): Promise<Card | null> {
   const template = await prisma.card.findUnique({
     where: { id: templateId },
@@ -167,7 +168,7 @@ export async function spawnRecurringCard(
     }),
     prisma.card.update({
       where: { id: templateId },
-      data: { lastRecurredAt: new Date() },
+      data: { lastRecurredAt: now },
     }),
   ]);
   return created;
@@ -202,7 +203,7 @@ export async function runRecurringScheduler(
   for (const t of templates) {
     const anchor = t.lastRecurredAt ?? t.createdAt;
     if (recurringIsDue(t.recurringRule, anchor, now)) {
-      const created = await spawnRecurringCard(t.id);
+      const created = await spawnRecurringCard(t.id, now);
       if (created) spawnedIds.push(created.id);
     }
   }
