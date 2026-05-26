@@ -34,7 +34,11 @@ export async function middleware(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isAuthPage = path === "/login" || path === "/register";
-  const isPublic = isAuthPage || path === "/";
+  // Endpoints that authenticate themselves (e.g. the Vercel cron uses
+  // an Authorization: Bearer <CRON_SECRET> header instead of a session)
+  // must bypass the redirect-to-login gate.
+  const isSelfAuthed = path === "/api/recurring/run";
+  const isPublic = isAuthPage || path === "/" || isSelfAuthed;
 
   if (!user && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));

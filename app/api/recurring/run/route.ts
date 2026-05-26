@@ -52,7 +52,17 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// GET — disallowed, but useful to surface a clear error in the browser.
-export async function GET() {
-  return forbidden();
+// GET — used by the Vercel cron schedule. Vercel automatically attaches
+// `Authorization: Bearer <CRON_SECRET>` when CRON_SECRET is set in the
+// project env. Any other GET is rejected.
+export async function GET(req: NextRequest) {
+  try {
+    const secret = process.env.CRON_SECRET;
+    const auth = req.headers.get("authorization") ?? "";
+    if (!secret || auth !== `Bearer ${secret}`) return forbidden();
+    const summary = await runRecurringScheduler();
+    return ok(summary);
+  } catch (e) {
+    return serverError(e);
+  }
 }
