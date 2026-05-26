@@ -23,12 +23,5 @@ export default async function CalendarPage({
     getQuickAddTargetForWorkspace(workspace.id),
   ]);
 
-  return (
-    <CalendarView
-      cards={cards}
-      quickAdd={quickAdd}
-      workspaceName={workspace.name}
-      workspaceColor={workspace.color}
-    />
-  );
+  return <CalendarView cards={cards} quickAdd={quickAdd} />;
 }

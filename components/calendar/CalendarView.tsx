@@ -16,8 +16,6 @@ import { PRIO } from "@/lib/mock-data";
 interface CalendarViewProps {
   cards: CalendarCardRow[];
   quickAdd: QuickAddTarget | null;
-  workspaceName: string;
-  workspaceColor: string;
 }
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -60,8 +58,6 @@ function isSameYMD(a: Date, b: Date) {
 export function CalendarView({
   cards,
   quickAdd,
-  workspaceName: _workspaceName,
-  workspaceColor: _workspaceColor,
 }: CalendarViewProps) {
   const router = useRouter();
   const today = useMemo(() => new Date(), []);
