@@ -198,69 +198,59 @@ export interface DueSweepSummary {
 // upcoming or past due dates. Idempotent within a calendar day — we
 // skip writing a row if the (user, card, type) tuple already has one
 // today.
-export async function runDueDateNotifier(
-  now: Date = new Date(),
-): Promise<DueSweepSummary> {
-  const dayStart = startOfDay(now);
-  const tomorrowEnd = new Date(dayStart);
-  tomorrowEnd.setDate(tomorrowEnd.getDate() + 2); // covers next 24-48h safely
-
-  const dueWindowEnd = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-
-  // Pull every assigned card with a due date that's either overdue
-  // (relative to today's start) or within the next 24h. Skip cards in
-  // "Done" columns (case-insensitive).
-  const cards = await prisma.card.findMany({
-    where: {
-      dueDate: { lte: tomorrowEnd },
-      assignees: { some: {} },
-    },
+//
+// Performance note: rather than pull every card with `dueDate <=
+// tomorrow`, we run two narrow queries — one for the strict DUE_SOON
+// window (`now < dueDate <= now+24h`) and one for OVERDUE
+// (`dueDate < startOfToday`). On a workspace with thousands of cards
+// this keeps each pass small.
+const CARD_SWEEP_SELECT = {
+  id: true,
+  title: true,
+  dueDate: true,
+  column: {
     select: {
-      id: true,
-      title: true,
-      dueDate: true,
-      column: {
+      name: true,
+      board: {
         select: {
-          name: true,
-          board: {
-            select: {
-              id: true,
-              workspace: { select: { slug: true } },
-            },
-          },
+          id: true,
+          workspace: { select: { slug: true } },
         },
       },
-      assignees: { select: { userId: true } },
     },
-  });
+  },
+  assignees: { select: { userId: true } },
+} as const;
 
-  let dueSoonCreated = 0;
-  let overdueCreated = 0;
+type SweepCard = {
+  id: string;
+  title: string;
+  dueDate: Date | null;
+  column: {
+    name: string;
+    board: { id: string; workspace: { slug: string } };
+  };
+  assignees: { userId: string }[];
+};
 
+async function writeSweepRows(
+  cards: SweepCard[],
+  type: "DUE_SOON" | "OVERDUE",
+  dayStart: Date,
+): Promise<number> {
+  let created = 0;
   for (const card of cards) {
-    if (!card.dueDate) continue;
     if (card.column.name.toLowerCase() === "done") continue;
-    const due = card.dueDate;
-    const isOverdue = due.getTime() < dayStart.getTime();
-    const isDueSoon =
-      !isOverdue &&
-      due.getTime() > now.getTime() &&
-      due.getTime() <= dueWindowEnd.getTime();
-    if (!isOverdue && !isDueSoon) continue;
-
-    const type: "DUE_SOON" | "OVERDUE" = isOverdue ? "OVERDUE" : "DUE_SOON";
-    const message = isOverdue
-      ? `"${card.title}" is overdue`
-      : `"${card.title}" is due within 24 hours`;
+    const message =
+      type === "OVERDUE"
+        ? `"${card.title}" is overdue`
+        : `"${card.title}" is due within 24 hours`;
     const linkTo = cardLinkTo({
       id: card.id,
       title: card.title,
       column: card.column,
     });
-
     for (const a of card.assignees) {
-      // Idempotence: don't write if there's already a same-type
-      // notification for this user+card created today.
       const existing = await prisma.notification.findFirst({
         where: {
           userId: a.userId,
@@ -274,10 +264,45 @@ export async function runDueDateNotifier(
       await prisma.notification.create({
         data: { type, message, userId: a.userId, linkTo },
       });
-      if (isOverdue) overdueCreated++;
-      else dueSoonCreated++;
+      created++;
     }
   }
+  return created;
+}
 
-  return { dueSoonCreated, overdueCreated, evaluated: cards.length };
+export async function runDueDateNotifier(
+  now: Date = new Date(),
+): Promise<DueSweepSummary> {
+  const dayStart = startOfDay(now);
+  const dueWindowEnd = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+  const [dueSoonCards, overdueCards] = await Promise.all([
+    prisma.card.findMany({
+      where: {
+        dueDate: { gt: now, lte: dueWindowEnd },
+        assignees: { some: {} },
+        column: { name: { not: "Done" } },
+      },
+      select: CARD_SWEEP_SELECT,
+    }),
+    prisma.card.findMany({
+      where: {
+        dueDate: { lt: dayStart },
+        assignees: { some: {} },
+        column: { name: { not: "Done" } },
+      },
+      select: CARD_SWEEP_SELECT,
+    }),
+  ]);
+
+  const [dueSoonCreated, overdueCreated] = await Promise.all([
+    writeSweepRows(dueSoonCards, "DUE_SOON", dayStart),
+    writeSweepRows(overdueCards, "OVERDUE", dayStart),
+  ]);
+
+  return {
+    dueSoonCreated,
+    overdueCreated,
+    evaluated: dueSoonCards.length + overdueCards.length,
+  };
 }

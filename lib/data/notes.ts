@@ -103,26 +103,77 @@ export async function deleteNote(id: string) {
   return prisma.note.delete({ where: { id } });
 }
 
-// Postgres ILIKE on title + content. Good enough for MVP; revisit with a
-// tsvector + GIN index if/when search lags on real volume.
+// Full-text search via the generated `search_vector` tsvector column
+// (migration 20260527090000_note_search_vector). Falls back to ILIKE on
+// raw substrings so partial-token queries like "Acm" still match before
+// the user finishes typing "Acme" — `to_tsquery` only matches whole
+// lexemes otherwise.
+//
+// We use `websearch_to_tsquery` so user input is safe (quoted phrases,
+// OR, leading `-` for exclusion all just work). Results are ordered by
+// rank then `isPinned` then `updatedAt`.
+interface NoteRowRaw {
+  id: string;
+  title: string;
+  content: string | null;
+  folder: string | null;
+  isPinned: boolean;
+  workspaceId: string;
+  authorId: string;
+  createdAt: Date;
+  updatedAt: Date;
+  authorIdJoin: string;
+  authorName: string;
+  authorEmail: string;
+}
+
 export async function searchNotes(
   workspaceId: string,
   q: string,
 ): Promise<NoteRow[]> {
   const needle = q.trim();
   if (!needle) return getNotesByWorkspace(workspaceId);
-  const rows = await prisma.note.findMany({
-    where: {
-      workspaceId,
-      OR: [
-        { title: { contains: needle, mode: "insensitive" } },
-        { content: { contains: needle, mode: "insensitive" } },
-      ],
-    },
-    include: { author: true },
-    orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
-  });
-  return rows.map(shape);
+  const wildcard = `%${needle}%`;
+  const rows = await prisma.$queryRaw<NoteRowRaw[]>`
+    SELECT n.id, n.title, n.content, n.folder, n."isPinned",
+           n."workspaceId", n."authorId", n."createdAt", n."updatedAt",
+           u.id AS "authorIdJoin",
+           u.name AS "authorName",
+           u.email AS "authorEmail"
+      FROM "Note" n
+      JOIN "User" u ON u.id = n."authorId"
+     WHERE n."workspaceId" = ${workspaceId}
+       AND (
+            n.search_vector @@ websearch_to_tsquery('english', ${needle})
+         OR n.title ILIKE ${wildcard}
+         OR n.content ILIKE ${wildcard}
+       )
+     ORDER BY ts_rank(
+                n.search_vector,
+                websearch_to_tsquery('english', ${needle})
+              ) DESC,
+              n."isPinned" DESC,
+              n."updatedAt" DESC
+     LIMIT 50;
+  `;
+  return rows.map((r) =>
+    shape({
+      id: r.id,
+      title: r.title,
+      content: r.content,
+      folder: r.folder,
+      isPinned: r.isPinned,
+      workspaceId: r.workspaceId,
+      authorId: r.authorId,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+      author: {
+        id: r.authorIdJoin,
+        name: r.authorName,
+        email: r.authorEmail,
+      },
+    }),
+  );
 }
 
 // Bulk move every note in a folder to a new folder (or to null =

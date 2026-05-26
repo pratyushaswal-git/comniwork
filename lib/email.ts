@@ -1,12 +1,15 @@
 // Tiny outbound email shim. Uses the Resend REST API when
-// `RESEND_API_KEY` is configured; otherwise no-ops and logs.
+// `RESEND_API_KEY` + `EMAIL_FROM` are both configured; otherwise
+// returns `{ sent: false, reason: "email not configured" }` silently
+// so callers can fire-and-forget without flooding logs.
 //
 // Set in `.env.local`:
 //   RESEND_API_KEY=re_...
 //   EMAIL_FROM="Comniwork <notifications@yourdomain.com>"
 //
-// Without either of those, every `sendEmail` call returns
-// `{ sent: false, reason: "..." }` — comment POST won't fail.
+// Real Resend errors (HTTP non-2xx) and unexpected exceptions are
+// still surfaced via console.error so production monitoring can pick
+// them up.
 
 export interface SendEmailInput {
   to: string;
