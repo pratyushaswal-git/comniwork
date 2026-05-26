@@ -117,6 +117,23 @@ export async function canEditComment(
   return c !== null;
 }
 
+// Notes inherit membership through their workspace — any workspace
+// member can read AND edit any note (flat-permissions model per
+// CLAUDE.md).
+export async function canEditNote(
+  userId: string,
+  noteId: string,
+): Promise<boolean> {
+  const n = await prisma.note.findFirst({
+    where: {
+      id: noteId,
+      workspace: { members: { some: { userId } } },
+    },
+    select: { id: true },
+  });
+  return n !== null;
+}
+
 // Attachments inherit membership through their card.
 export async function canEditAttachment(
   userId: string,
