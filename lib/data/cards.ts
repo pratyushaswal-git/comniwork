@@ -8,6 +8,66 @@ import {
   type UserLite,
 } from "./view-models";
 
+// ——— Recurring cards listing (per workspace) ———
+export interface RecurringRow {
+  id: string;
+  title: string;
+  priority: Priority;
+  recurringRule: string | null;
+  recurringPaused: boolean;
+  lastRecurredAt: string | null; // ISO
+  createdAt: string; // ISO
+  columnId: string;
+  columnName: string;
+  boardId: string;
+  boardName: string;
+  workspaceSlug: string;
+  assignees: UserLite[];
+}
+
+export async function getRecurringCardsByWorkspace(
+  workspaceId: string,
+): Promise<RecurringRow[]> {
+  const rows = await prisma.card.findMany({
+    where: {
+      isRecurring: true,
+      column: { board: { workspaceId } },
+    },
+    include: {
+      column: {
+        select: {
+          id: true,
+          name: true,
+          board: {
+            select: {
+              id: true,
+              name: true,
+              workspace: { select: { slug: true } },
+            },
+          },
+        },
+      },
+      assignees: { include: { user: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  return rows.map((c) => ({
+    id: c.id,
+    title: c.title,
+    priority: c.priority as Priority,
+    recurringRule: c.recurringRule,
+    recurringPaused: c.recurringPaused,
+    lastRecurredAt: c.lastRecurredAt ? c.lastRecurredAt.toISOString() : null,
+    createdAt: c.createdAt.toISOString(),
+    columnId: c.columnId,
+    columnName: c.column.name,
+    boardId: c.column.board.id,
+    boardName: c.column.board.name,
+    workspaceSlug: c.column.board.workspace.slug,
+    assignees: c.assignees.map((a) => toUserLite(a.user)),
+  }));
+}
+
 // All cards assigned to a given user, across every workspace they're in.
 export async function getCardsAssignedToUser(
   userId: string,
