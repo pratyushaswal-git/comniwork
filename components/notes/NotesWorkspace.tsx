@@ -1,0 +1,391 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { I } from "@/components/icons";
+import { Avatar } from "@/components/ui/Avatar";
+import { Workspace } from "@/components/ui/Workspace";
+import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
+import type { NoteRow } from "@/lib/data/notes";
+
+// Lazy-load Tiptap — keeps the ~150 KB out of every other route.
+const NoteEditor = dynamic(
+  () => import("./NoteEditor").then((m) => m.NoteEditor),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="min-h-[300px] text-[14.5px] text-ink-400 px-1 py-2">
+        Loading editor…
+      </div>
+    ),
+  },
+);
+
+interface NotesWorkspaceProps {
+  workspaceId: string;
+  workspaceSlug: string;
+  workspaceName: string;
+  workspaceColor: string;
+  initialNotes: NoteRow[];
+  initialSelectedId: string | null;
+}
+
+function timeAgo(iso: string): string {
+  const t = new Date(iso).getTime();
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+export function NotesWorkspace({
+  workspaceId,
+  workspaceName,
+  workspaceColor,
+  initialNotes,
+  initialSelectedId,
+}: NotesWorkspaceProps) {
+  const router = useRouter();
+  const search = useSearchParams();
+
+  const [notes, setNotes] = useState<NoteRow[]>(initialNotes);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialSelectedId ?? initialNotes[0]?.id ?? null,
+  );
+  const [savingState, setSavingState] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  );
+  const [creating, setCreating] = useState(false);
+
+  // Local drafts for the selected note — debounced before they're PATCHed.
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftContent, setDraftContent] = useState<string | null>(null);
+
+  const selected = useMemo(
+    () => notes.find((n) => n.id === selectedId) ?? null,
+    [notes, selectedId],
+  );
+
+  // Keep the URL ?id=… in sync — supports refresh + share.
+  useEffect(() => {
+    const params = new URLSearchParams(Array.from(search.entries()));
+    if (selectedId) params.set("id", selectedId);
+    else params.delete("id");
+    const next = params.toString();
+    const current = search.toString();
+    if (next !== current) {
+      router.replace(`?${next}`, { scroll: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
+
+  // When the selected note changes, sync drafts.
+  useEffect(() => {
+    if (selected) {
+      setDraftTitle(selected.title);
+      setDraftContent(selected.content);
+    } else {
+      setDraftTitle("");
+      setDraftContent(null);
+    }
+  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ——— PATCH helper ———
+  const patchSelected = useCallback(
+    async (body: Record<string, unknown>) => {
+      if (!selectedId) return;
+      setSavingState("saving");
+      const res = await apiPatch<NoteRow>(`/api/notes/${selectedId}`, body);
+      if (res.error || !res.data) {
+        setSavingState("idle");
+        window.alert(res.error ?? "Failed to save.");
+        return;
+      }
+      setSavingState("saved");
+      // Splice updated row into the list.
+      setNotes((prev) =>
+        sortNotes(prev.map((n) => (n.id === res.data!.id ? res.data! : n))),
+      );
+      setTimeout(() => {
+        setSavingState((s) => (s === "saved" ? "idle" : s));
+      }, 1500);
+    },
+    [selectedId],
+  );
+
+  // Debounced autosave: title.
+  useEffect(() => {
+    if (!selected) return;
+    if (draftTitle === selected.title) return;
+    const t = setTimeout(() => {
+      if (draftTitle.trim() && draftTitle !== selected.title) {
+        void patchSelected({ title: draftTitle.trim() });
+      }
+    }, 600);
+    return () => clearTimeout(t);
+  }, [draftTitle, selected, patchSelected]);
+
+  // Debounced autosave: content.
+  useEffect(() => {
+    if (!selected) return;
+    if ((selected.content ?? null) === (draftContent ?? null)) return;
+    const t = setTimeout(() => {
+      void patchSelected({ content: draftContent });
+    }, 600);
+    return () => clearTimeout(t);
+  }, [draftContent, selected, patchSelected]);
+
+  async function createNote() {
+    if (creating) return;
+    setCreating(true);
+    const res = await apiPost<NoteRow>("/api/notes", {
+      workspaceId,
+      title: "Untitled note",
+    });
+    setCreating(false);
+    if (res.error || !res.data) {
+      window.alert(res.error ?? "Failed to create note.");
+      return;
+    }
+    setNotes((prev) => sortNotes([res.data!, ...prev]));
+    setSelectedId(res.data.id);
+  }
+
+  async function togglePinned() {
+    if (!selected) return;
+    await patchSelected({ isPinned: !selected.isPinned });
+  }
+
+  async function deleteSelected() {
+    if (!selected) return;
+    if (!window.confirm(`Delete "${selected.title}"?`)) return;
+    const res = await apiDelete(`/api/notes/${selected.id}`);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    const remaining = notes.filter((n) => n.id !== selected.id);
+    setNotes(remaining);
+    setSelectedId(remaining[0]?.id ?? null);
+  }
+
+  // Group notes for the rail: pinned first, then by folder.
+  const grouped = useMemo(() => groupNotes(notes), [notes]);
+
+  return (
+    <main className="flex-1 overflow-hidden flex flex-col md:flex-row">
+      {/* Left rail */}
+      <aside className="md:w-[300px] flex-shrink-0 border-b md:border-b-0 md:border-r border-ink-200 bg-white flex flex-col min-h-0">
+        <div className="px-4 pt-4 pb-3 border-b border-ink-100">
+          <div className="flex items-center gap-2 text-[12px] text-ink-500 mb-1.5">
+            <Workspace name={workspaceName} size={14} color={workspaceColor} />
+            {workspaceName}
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-[18px] font-bold tracking-tight">Notes</h1>
+            <button
+              type="button"
+              onClick={createNote}
+              disabled={creating}
+              className="inline-flex items-center gap-1 text-[12px] font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-md px-2 py-1.5"
+            >
+              <I.Plus size={13} /> {creating ? "Adding…" : "New"}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-2 py-2 space-y-3">
+          {grouped.pinned.length > 0 && (
+            <NoteGroup
+              label="Pinned"
+              icon={<I.Pin size={11} />}
+              notes={grouped.pinned}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
+          )}
+          {grouped.folders.map(([folder, list]) => (
+            <NoteGroup
+              key={folder ?? "__uncat__"}
+              label={folder ?? "Uncategorized"}
+              icon={<I.Folder size={11} />}
+              notes={list}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
+          ))}
+          {notes.length === 0 && (
+            <div className="text-center text-[12px] text-ink-400 py-10">
+              No notes yet. Hit{" "}
+              <span className="font-semibold text-ink-600">+ New</span> to
+              start.
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Editor pane */}
+      <section className="flex-1 min-w-0 overflow-y-auto bg-ink-50">
+        {selected ? (
+          <div className="max-w-[820px] mx-auto px-5 sm:px-8 py-7">
+            <div className="flex items-start gap-2 flex-wrap">
+              <input
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                className="flex-1 min-w-0 text-[26px] font-bold tracking-tight bg-transparent border-none outline-none"
+              />
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={togglePinned}
+                  title={selected.isPinned ? "Unpin" : "Pin to top"}
+                  className={`p-2 rounded-md border ${
+                    selected.isPinned
+                      ? "bg-amber-500/10 border-amber-200 text-amber-600"
+                      : "border-ink-200 text-ink-500 hover:bg-ink-100"
+                  }`}
+                >
+                  <I.Pin size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={deleteSelected}
+                  title="Delete"
+                  className="p-2 rounded-md border border-ink-200 text-ink-500 hover:bg-rose-50 hover:text-rose-500 hover:border-rose-200"
+                >
+                  <I.Trash size={14} />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2 flex items-center gap-2 text-[12px] text-ink-500">
+              <Avatar member={selected.author} size={18} />
+              <span className="font-medium text-ink-700">
+                {selected.author.name}
+              </span>
+              <span>·</span>
+              <span>Edited {timeAgo(selected.updatedAt)}</span>
+              {savingState !== "idle" && (
+                <>
+                  <span>·</span>
+                  <span
+                    className={
+                      savingState === "saving"
+                        ? "text-ink-400"
+                        : "text-emerald-600"
+                    }
+                  >
+                    {savingState === "saving" ? "Saving…" : "Saved"}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="mt-5 bg-white border border-ink-200 rounded-xl shadow-card px-5 py-4">
+              <NoteEditor
+                content={draftContent}
+                onChange={setDraftContent}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="h-full flex items-center justify-center text-[13px] text-ink-400 px-5">
+            Select a note, or hit{" "}
+            <span className="font-semibold text-ink-600">+ New</span> to create
+            one.
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+// ——— Rail helpers ———
+
+function NoteGroup({
+  label,
+  icon,
+  notes,
+  selectedId,
+  onSelect,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  notes: NoteRow[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div>
+      <div className="flex items-center gap-1.5 px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+        {icon}
+        {label}
+        <span className="text-ink-400 font-medium">{notes.length}</span>
+      </div>
+      <ul className="space-y-0.5">
+        {notes.map((n) => (
+          <li key={n.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(n.id)}
+              className={`w-full text-left rounded-md px-2 py-1.5 transition ${
+                selectedId === n.id
+                  ? "bg-indigo-600/10 text-indigo-700"
+                  : "hover:bg-ink-50 text-ink-800"
+              }`}
+            >
+              <div className="text-[13px] font-semibold truncate flex items-center gap-1.5">
+                {n.isPinned && (
+                  <I.Pin size={10} className="text-amber-500 flex-shrink-0" />
+                )}
+                {n.title}
+              </div>
+              <div className="text-[10.5px] text-ink-500 truncate">
+                Edited {timeAgo(n.updatedAt)} · {n.author.name}
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function sortNotes(list: NoteRow[]): NoteRow[] {
+  return [...list].sort((a, b) => {
+    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+    return (
+      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    );
+  });
+}
+
+function groupNotes(notes: NoteRow[]): {
+  pinned: NoteRow[];
+  folders: [string | null, NoteRow[]][];
+} {
+  const pinned = notes.filter((n) => n.isPinned);
+  const rest = notes.filter((n) => !n.isPinned);
+  const folderMap = new Map<string | null, NoteRow[]>();
+  for (const n of rest) {
+    const key = n.folder ?? null;
+    const arr = folderMap.get(key);
+    if (arr) arr.push(n);
+    else folderMap.set(key, [n]);
+  }
+  // Sort: named folders first (alpha), Uncategorized last.
+  const folders: [string | null, NoteRow[]][] = [];
+  folderMap.forEach((list, key) => folders.push([key, list]));
+  folders.sort(([a], [b]) => {
+    if (a === null && b !== null) return 1;
+    if (b === null && a !== null) return -1;
+    return (a ?? "").localeCompare(b ?? "");
+  });
+  return { pinned, folders };
+}
