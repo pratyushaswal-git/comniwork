@@ -279,6 +279,16 @@ export function Sidebar({
                 {user.email}
               </div>
             </div>
+            {wsSlug && (
+              <Link
+                href={`/${wsSlug}/settings`}
+                onClick={() => setAccountMenuOpen(false)}
+                className="w-full flex items-center gap-2 px-3 py-2.5 text-[13px] hover:bg-ink-50 font-medium border-b border-ink-100"
+              >
+                <I.Settings size={15} className="text-ink-500" /> Workspace
+                settings
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => signOut()}

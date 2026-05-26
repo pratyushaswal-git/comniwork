@@ -85,3 +85,61 @@ export async function updateWorkspace(
 ) {
   return prisma.workspace.update({ where: { id }, data: opts });
 }
+
+// Cascade-delete a workspace: notes, members, then every card + child row
+// under every board, then the boards themselves. Wrapped in a transaction
+// so a partial failure rolls back. Comniwork's schema has no
+// onDelete: Cascade declarations — we tear children down explicitly.
+export async function deleteWorkspace(id: string) {
+  const boards = await prisma.board.findMany({
+    where: { workspaceId: id },
+    select: { id: true },
+  });
+  const boardIds = boards.map((b) => b.id);
+  const columns = boardIds.length
+    ? await prisma.column.findMany({
+        where: { boardId: { in: boardIds } },
+        select: { id: true },
+      })
+    : [];
+  const columnIds = columns.map((c) => c.id);
+  const cards = columnIds.length
+    ? await prisma.card.findMany({
+        where: { columnId: { in: columnIds } },
+        select: { id: true },
+      })
+    : [];
+  const cardIds = cards.map((c) => c.id);
+
+  await prisma.$transaction([
+    // Card children
+    ...(cardIds.length
+      ? [
+          prisma.checklistItem.deleteMany({
+            where: { checklist: { cardId: { in: cardIds } } },
+          }),
+          prisma.checklist.deleteMany({ where: { cardId: { in: cardIds } } }),
+          prisma.cardAssignee.deleteMany({
+            where: { cardId: { in: cardIds } },
+          }),
+          prisma.cardLabel.deleteMany({ where: { cardId: { in: cardIds } } }),
+          prisma.comment.deleteMany({ where: { cardId: { in: cardIds } } }),
+          prisma.attachment.deleteMany({
+            where: { cardId: { in: cardIds } },
+          }),
+          prisma.activity.deleteMany({ where: { cardId: { in: cardIds } } }),
+          prisma.card.deleteMany({ where: { id: { in: cardIds } } }),
+        ]
+      : []),
+    ...(columnIds.length
+      ? [prisma.column.deleteMany({ where: { id: { in: columnIds } } })]
+      : []),
+    ...(boardIds.length
+      ? [prisma.board.deleteMany({ where: { id: { in: boardIds } } })]
+      : []),
+    prisma.label.deleteMany({ where: { workspaceId: id } }),
+    prisma.note.deleteMany({ where: { workspaceId: id } }),
+    prisma.workspaceMember.deleteMany({ where: { workspaceId: id } }),
+    prisma.workspace.delete({ where: { id } }),
+  ]);
+}
