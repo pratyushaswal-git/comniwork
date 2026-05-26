@@ -17,15 +17,13 @@ export function DashboardChrome({
   workspaces: WorkspaceLite[];
   children: ReactNode;
 }) {
+  // Notifications are reached from the top-bar bell only; the sidebar
+  // entry was removed because it was disruptive on every nav click.
   const [notifOpen, setNotifOpen] = useState(false);
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <Sidebar
-        user={user}
-        workspaces={workspaces}
-        onNotifClick={() => setNotifOpen(true)}
-      />
+      <Sidebar user={user} workspaces={workspaces} />
 
       <div className="flex-1 flex flex-col min-w-0 relative">
         <TopBar user={user} onBellClick={() => setNotifOpen((v) => !v)} />

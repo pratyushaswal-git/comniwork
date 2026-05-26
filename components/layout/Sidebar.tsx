@@ -12,16 +12,12 @@ import type { WorkspaceLite } from "@/lib/data/workspaces";
 import { avatarColor } from "@/lib/utils";
 import type { ChromeUser } from "@/types";
 
-const NOTIF_COUNT = 3;
-
 export function Sidebar({
   user,
   workspaces,
-  onNotifClick,
 }: {
   user: ChromeUser;
   workspaces: WorkspaceLite[];
-  onNotifClick: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -205,27 +201,6 @@ export function Sidebar({
           );
         })}
 
-        {/* Notifications opens the dropdown panel */}
-        <button
-          onClick={onNotifClick}
-          title={collapsed ? "Notifications" : undefined}
-          className={`w-full flex items-center ${
-            collapsed ? "justify-center" : "gap-3 px-2.5"
-          } py-2 rounded-md text-sm transition text-indigo-100/85 hover:bg-white/5 hover:text-white relative`}
-        >
-          <I.Bell size={18} />
-          {!collapsed && (
-            <span className="flex-1 text-left font-medium">Notifications</span>
-          )}
-          {NOTIF_COUNT > 0 &&
-            (collapsed ? (
-              <span className="absolute top-1 right-1.5 bg-rose-500 w-2 h-2 rounded-full" />
-            ) : (
-              <span className="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-[1px] rounded-full">
-                {NOTIF_COUNT}
-              </span>
-            ))}
-        </button>
       </nav>
 
       {/* User block */}

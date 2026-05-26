@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { toUserLite, type UserLite } from "./view-models";
 
@@ -9,14 +10,17 @@ export interface WorkspaceLite {
 }
 
 // All workspaces the user belongs to, oldest first.
-export async function getUserWorkspaces(userId: string): Promise<WorkspaceLite[]> {
-  const rows = await prisma.workspace.findMany({
-    where: { members: { some: { userId } } },
-    orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, slug: true, color: true },
-  });
-  return rows;
-}
+// React-cached so the layout + page in a single request share the result.
+export const getUserWorkspaces = cache(
+  async (userId: string): Promise<WorkspaceLite[]> => {
+    const rows = await prisma.workspace.findMany({
+      where: { members: { some: { userId } } },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, slug: true, color: true },
+    });
+    return rows;
+  },
+);
 
 // A workspace by slug — only if the user is a member.
 export async function getWorkspaceBySlug(slug: string, userId: string) {

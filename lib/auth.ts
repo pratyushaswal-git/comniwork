@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createClient } from "@/lib/supabase/server";
@@ -5,7 +6,11 @@ import { createClient } from "@/lib/supabase/server";
 // Returns the signed-in user's profile row, or null if not authenticated.
 // Self-heals: if a Supabase auth user exists without a profile row, one is
 // created on the fly.
-export async function getCurrentUser(): Promise<User | null> {
+//
+// React's `cache()` memoises this per server request — so a layout + the
+// page rendered inside it (both call getCurrentUser) share a single round
+// trip to Supabase + Prisma instead of two.
+export const getCurrentUser = cache(async (): Promise<User | null> => {
   const supabase = createClient();
   const {
     data: { user },
@@ -26,7 +31,7 @@ export async function getCurrentUser(): Promise<User | null> {
     });
   }
   return dbUser;
-}
+});
 
 // The only access rule in Comniwork: are you a member of this workspace?
 export async function isWorkspaceMember(
