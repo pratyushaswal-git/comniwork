@@ -122,9 +122,15 @@ export function SortableKanbanCard({
     data: { type: "card", cardId: card.id, columnId: card.columnId },
   });
 
+  // Only carry the CSS transition while we actually have a transform to
+  // animate. Leaving `transition` set when the transform is null keeps the
+  // post-drop slide-back animating from offset → 0 for ~200ms; if the user
+  // starts a new drag during that window, the source card's
+  // getBoundingClientRect returns a mid-animation rect and the next drag's
+  // overlay anchors to the wrong place.
   const style = {
     transform: CSS.Transform.toString(sortable.transform),
-    transition: sortable.transition,
+    transition: sortable.transform ? sortable.transition : undefined,
     opacity: sortable.isDragging ? 0.4 : 1,
   };
 

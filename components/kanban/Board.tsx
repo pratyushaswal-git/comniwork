@@ -3,6 +3,7 @@
 import {
   DndContext,
   DragOverlay,
+  MeasuringStrategy,
   PointerSensor,
   TouchSensor,
   closestCorners,
@@ -67,6 +68,15 @@ function ConditionalDndContext({
       id="comniwork-board"
       sensors={sensors}
       collisionDetection={closestCorners}
+      // Re-measure droppables on every layout change. Without this, after a
+      // drag completes (optimistic setColumns + router.refresh) dnd-kit
+      // re-uses the prior measurements, so the next drag's coordinate math
+      // anchors to where the source card *was* before the layout
+      // changed — usually (0, 0) of the columns container. Symptom: card
+      // appears in the top-left corner of the page during the 2nd+ drag.
+      measuring={{
+        droppable: { strategy: MeasuringStrategy.Always },
+      }}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
@@ -852,7 +862,13 @@ export function Board({ board, members }: BoardProps) {
         </div>
 
         {mounted && (
-          <DragOverlay>
+          // dropAnimation={null} skips the snap-back animation. Without
+          // this, the overlay animates from drop-point back to the source
+          // card's location on release — and the source card position can
+          // be stale or mid-animation, which contributes to the
+          // first-drag "top-left flash" and corrupts measurements for any
+          // drag that starts during the snap-back window.
+          <DragOverlay dropAnimation={null}>
             {activeCard ? (
               <div style={activeCardWidth ? { width: activeCardWidth } : undefined}>
                 <KanbanCard card={activeCard} onOpen={() => {}} preview />

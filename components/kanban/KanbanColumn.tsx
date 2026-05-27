@@ -114,9 +114,13 @@ function SortableKanbanColumnInner({
     data: { type: "column", columnId: col.id },
   });
 
+  // Only carry the CSS transition while we actually have a transform to
+  // animate. See the matching note in KanbanCard.tsx — leaving the
+  // transition unconditionally lets the post-drop slide-back corrupt the
+  // next drag's source measurement.
   const style = {
     transform: CSS.Transform.toString(sortable.transform),
-    transition: sortable.transition,
+    transition: sortable.transform ? sortable.transition : undefined,
     opacity: sortable.isDragging ? 0.4 : 1,
   };
 
