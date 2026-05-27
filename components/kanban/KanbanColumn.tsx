@@ -146,7 +146,16 @@ function SortableKanbanColumnInner({
     >
       <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
         {col.cards.map((c) => (
-          <SortableKanbanCard key={c.id} card={c} onOpen={onOpen} />
+          // Key includes the column id so that when a card moves between
+          // columns React unmounts/remounts the SortableKanbanCard. Without
+          // this, useSortable keeps its measurement cache from the source
+          // column — symptom: re-dragging a just-moved card starts the
+          // overlay at (0, 0) instead of under the cursor.
+          <SortableKanbanCard
+            key={`${c.id}:${col.id}`}
+            card={c}
+            onOpen={onOpen}
+          />
         ))}
       </SortableContext>
     </ColumnShell>

@@ -430,16 +430,19 @@ export function Board({ board, members }: BoardProps) {
       setActiveColumnId(null);
       setActiveCard(cardLookup.get(id) ?? null);
       // Measure the source card's rendered width so the DragOverlay can
-      // mirror it exactly. dnd-kit exposes the activator's rect on
-      // active.rect.current.initial — fall back to a DOM lookup if not.
-      const initial = e.active.rect.current.initial;
-      if (initial && initial.width > 0) {
-        setActiveCardWidth(initial.width);
+      // mirror it exactly. Prefer a live DOM lookup over the cached
+      // active.rect.current.initial — when a card has just been remounted
+      // (e.g. moved between columns last drag) the cached rect can still
+      // reflect the previous position.
+      const node = document.querySelector<HTMLElement>(
+        `[data-card-id="${id}"]`,
+      );
+      const liveWidth = node?.getBoundingClientRect().width ?? 0;
+      if (liveWidth > 0) {
+        setActiveCardWidth(liveWidth);
       } else {
-        const node = document.querySelector<HTMLElement>(
-          `[data-card-id="${id}"]`,
-        );
-        setActiveCardWidth(node?.getBoundingClientRect().width ?? null);
+        const initial = e.active.rect.current.initial;
+        setActiveCardWidth(initial?.width ?? null);
       }
     }
   }
@@ -843,8 +846,11 @@ export function Board({ board, members }: BoardProps) {
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
             {mobileCards.map((c) =>
               dragEnabled ? (
+                // See KanbanColumn.tsx for the rationale on the column-id
+                // suffix in the key — forces remount when a card switches
+                // columns so dnd-kit's measurement cache stays valid.
                 <SortableKanbanCard
-                  key={c.id}
+                  key={`${c.id}:${c.columnId}`}
                   card={c}
                   onOpen={setOpenCardId}
                 />
