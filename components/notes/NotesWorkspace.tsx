@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
-import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api-client";
+import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
 import type { NoteRow } from "@/lib/data/notes";
 import { CardLinkPicker } from "./CardLinkPicker";
 
@@ -75,11 +75,6 @@ export function NotesWorkspace({
   );
   const [creating, setCreating] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [searchQ, setSearchQ] = useState("");
-  // Server-side search results override the local `notes` list while the
-  // query is active. `null` = no active search.
-  const [searchResults, setSearchResults] = useState<NoteRow[] | null>(null);
-  const [searching, setSearching] = useState(false);
   // Once the user picks a card, we drop the result here; the editor watches
   // and inserts the link, then clears it via onConsumed.
   const [pendingCardLink, setPendingCardLink] = useState<{
@@ -240,36 +235,8 @@ export function NotesWorkspace({
     );
   }
 
-  // Debounced server-side search. `q` is trimmed; empty -> clear results.
-  // `ignore` cancels stale promises from earlier searchQ values so a slow
-  // earlier fetch can't overwrite a newer one (or the cleared state).
-  useEffect(() => {
-    const trimmed = searchQ.trim();
-    if (!trimmed) {
-      setSearchResults(null);
-      setSearching(false);
-      return;
-    }
-    let ignore = false;
-    setSearching(true);
-    const t = setTimeout(async () => {
-      const res = await apiGet<NoteRow[]>(
-        `/api/notes?workspaceId=${workspaceId}&q=${encodeURIComponent(trimmed)}`,
-      );
-      if (ignore) return;
-      setSearching(false);
-      if (res.error || !res.data) return;
-      setSearchResults(res.data);
-    }, 300);
-    return () => {
-      ignore = true;
-      clearTimeout(t);
-    };
-  }, [searchQ, workspaceId]);
-
-  // The list shown in the rail — search results (when active) or local
-  // notes (default).
-  const displayNotes = searchResults ?? notes;
+  // The list shown in the rail (search was removed in Session 21).
+  const displayNotes = notes;
 
   // Group notes for the rail: pinned first, then by folder.
   const grouped = useMemo(() => groupNotes(displayNotes), [displayNotes]);
@@ -299,29 +266,6 @@ export function NotesWorkspace({
             </button>
           </div>
 
-          <div className="relative mt-2.5">
-            <I.Search
-              size={13}
-              className="absolute left-2 top-1/2 -translate-y-1/2 text-ink-400"
-            />
-            <input
-              type="text"
-              value={searchQ}
-              onChange={(e) => setSearchQ(e.target.value)}
-              placeholder="Search notes…"
-              className="w-full bg-ink-50 focus:bg-white border border-transparent focus:border-indigo-600/50 text-[12.5px] rounded-md pl-7 pr-7 py-1.5 outline-none transition"
-            />
-            {searchQ && (
-              <button
-                type="button"
-                onClick={() => setSearchQ("")}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-ink-400 hover:text-ink-700"
-                title="Clear"
-              >
-                <I.X size={12} />
-              </button>
-            )}
-          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-2 py-2 space-y-3">
@@ -362,19 +306,9 @@ export function NotesWorkspace({
           ))}
           {displayNotes.length === 0 && (
             <div className="text-center text-[12px] text-ink-400 py-10">
-              {searchQ ? (
-                searching ? (
-                  "Searching…"
-                ) : (
-                  <>No matches for &ldquo;{searchQ}&rdquo;.</>
-                )
-              ) : (
-                <>
-                  No notes yet. Hit{" "}
-                  <span className="font-semibold text-ink-600">+ New</span> to
-                  start.
-                </>
-              )}
+              No notes yet. Hit{" "}
+              <span className="font-semibold text-ink-600">+ New</span> to
+              start.
             </div>
           )}
         </div>

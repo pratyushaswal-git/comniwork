@@ -7,14 +7,11 @@ import {
   unauthorized,
 } from "@/lib/api";
 import { getCurrentUser, isWorkspaceMember } from "@/lib/auth";
-import {
-  createNote,
-  getNotesByWorkspace,
-  searchNotes,
-} from "@/lib/data/notes";
+import { createNote, getNotesByWorkspace } from "@/lib/data/notes";
 
-// GET /api/notes?workspaceId=…&q=…
-// List or search notes within a workspace.
+// GET /api/notes?workspaceId=…
+// List notes within a workspace. (The `q=` search branch was removed in
+// Session 21 along with the rest of the search UI.)
 export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser();
@@ -23,10 +20,7 @@ export async function GET(req: NextRequest) {
     if (!workspaceId) return fail("workspaceId is required.");
     const member = await isWorkspaceMember(user.id, workspaceId);
     if (!member) return forbidden();
-    const q = req.nextUrl.searchParams.get("q") ?? "";
-    const rows = q.trim()
-      ? await searchNotes(workspaceId, q)
-      : await getNotesByWorkspace(workspaceId);
+    const rows = await getNotesByWorkspace(workspaceId);
     return ok(rows);
   } catch (e) {
     return serverError(e);
