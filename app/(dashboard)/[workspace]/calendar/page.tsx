@@ -2,8 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { CalendarView } from "@/components/calendar/CalendarView";
 import { getCurrentUser } from "@/lib/auth";
 import {
+  getCalendarBoardTargets,
   getCardsWithDueDateByWorkspace,
-  getQuickAddTargetForWorkspace,
 } from "@/lib/data/cards";
 import { getWorkspaceBySlug } from "@/lib/data/workspaces";
 
@@ -18,10 +18,10 @@ export default async function CalendarPage({
   const workspace = await getWorkspaceBySlug(params.workspace, user.id);
   if (!workspace) notFound();
 
-  const [cards, quickAdd] = await Promise.all([
+  const [cards, boardTargets] = await Promise.all([
     getCardsWithDueDateByWorkspace(workspace.id),
-    getQuickAddTargetForWorkspace(workspace.id),
+    getCalendarBoardTargets(workspace.id),
   ]);
 
-  return <CalendarView cards={cards} quickAdd={quickAdd} />;
+  return <CalendarView cards={cards} boardTargets={boardTargets} />;
 }

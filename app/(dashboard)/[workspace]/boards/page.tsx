@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { NewBoardButton } from "@/components/actions/NewBoardButton";
+import { BoardCard } from "@/components/boards/BoardCard";
 import { I } from "@/components/icons";
 import { Workspace } from "@/components/ui/Workspace";
 import { getCurrentUser } from "@/lib/auth";
@@ -54,23 +54,13 @@ export default async function BoardsListPage({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-7">
             {boards.map((b) => (
-              <Link
+              <BoardCard
                 key={b.id}
+                id={b.id}
+                name={b.name}
+                description={b.description}
                 href={`/${ws.slug}/boards/${b.id}`}
-                className="kcard bg-white border border-ink-200 rounded-xl p-5 shadow-card transition group"
-              >
-                <div className="flex items-center gap-2 text-ink-400 mb-3">
-                  <I.Board size={18} />
-                </div>
-                <h2 className="text-[16px] font-semibold text-ink-900 group-hover:text-indigo-600 transition">
-                  {b.name}
-                </h2>
-                {b.description && (
-                  <p className="text-[13px] text-ink-500 mt-1 clamp-2">
-                    {b.description}
-                  </p>
-                )}
-              </Link>
+              />
             ))}
           </div>
         )}

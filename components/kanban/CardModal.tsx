@@ -115,6 +115,26 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDeleteCard() {
+    if (!detail || deleting) return;
+    if (
+      !window.confirm(
+        `Delete card "${detail.title}" and its checklists, comments, and attachments? This can't be undone.`,
+      )
+    )
+      return;
+    setDeleting(true);
+    const res = await apiDelete(`/api/cards/${cardId}`);
+    if (res.error) {
+      setDeleting(false);
+      window.alert(res.error);
+      return;
+    }
+    onClose();
+    router.refresh();
+  }
 
   // Refs for the latest detail (to avoid stale-closure in async callbacks).
   const detailRef = useRef<CardDetail | null>(null);
@@ -259,12 +279,25 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
               <span className="text-ink-400 ml-2 text-[10px]">Saving…</span>
             )}
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-md hover:bg-ink-100 text-ink-500 -mt-1 -mr-2 md:hidden"
-          >
-            <I.X size={18} />
-          </button>
+          <div className="flex items-center gap-1 -mt-1 -mr-2">
+            <button
+              type="button"
+              onClick={handleDeleteCard}
+              disabled={deleting}
+              title="Delete card"
+              aria-label="Delete card"
+              className="p-1.5 rounded-md text-ink-500 hover:text-rose-500 hover:bg-rose-50 disabled:opacity-60"
+            >
+              <I.Trash size={16} />
+            </button>
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-md hover:bg-ink-100 text-ink-500 md:hidden"
+              aria-label="Close"
+            >
+              <I.X size={18} />
+            </button>
+          </div>
         </div>
 
         <div className="px-5 sm:px-7 pb-2">

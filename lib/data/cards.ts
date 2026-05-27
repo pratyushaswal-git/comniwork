@@ -135,6 +135,45 @@ export interface QuickAddTarget {
   columnName: string;
 }
 
+// All boards in a workspace with a default quick-add target column —
+// the board's "To Do" if present, otherwise its first column. Used by the
+// Calendar's board picker so each board has its own quick-add destination.
+export interface CalendarBoardTarget {
+  boardId: string;
+  boardName: string;
+  columnId: string | null;
+  columnName: string | null;
+}
+
+export async function getCalendarBoardTargets(
+  workspaceId: string,
+): Promise<CalendarBoardTarget[]> {
+  const boards = await prisma.board.findMany({
+    where: { workspaceId },
+    orderBy: { position: "asc" },
+    select: {
+      id: true,
+      name: true,
+      columns: {
+        orderBy: { position: "asc" },
+        select: { id: true, name: true },
+      },
+    },
+  });
+  return boards.map((b) => {
+    const todo =
+      b.columns.find((c) => c.name.toLowerCase() === "to do") ??
+      b.columns[0] ??
+      null;
+    return {
+      boardId: b.id,
+      boardName: b.name,
+      columnId: todo?.id ?? null,
+      columnName: todo?.name ?? null,
+    };
+  });
+}
+
 export async function getQuickAddTargetForWorkspace(
   workspaceId: string,
 ): Promise<QuickAddTarget | null> {

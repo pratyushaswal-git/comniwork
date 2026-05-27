@@ -173,3 +173,44 @@ export async function updateBoard(
 ) {
   return prisma.board.update({ where: { id }, data: opts });
 }
+
+// Cascade-delete a board: every card under every column (with all card
+// children), then columns, then the board itself. Single transaction.
+// Comniwork's schema has no onDelete: Cascade declarations — we tear
+// children down explicitly.
+export async function deleteBoard(id: string) {
+  const columns = await prisma.column.findMany({
+    where: { boardId: id },
+    select: { id: true },
+  });
+  const columnIds = columns.map((c) => c.id);
+  const cards = columnIds.length
+    ? await prisma.card.findMany({
+        where: { columnId: { in: columnIds } },
+        select: { id: true },
+      })
+    : [];
+  const cardIds = cards.map((c) => c.id);
+  await prisma.$transaction([
+    ...(cardIds.length
+      ? [
+          prisma.checklistItem.deleteMany({
+            where: { checklist: { cardId: { in: cardIds } } },
+          }),
+          prisma.checklist.deleteMany({ where: { cardId: { in: cardIds } } }),
+          prisma.cardAssignee.deleteMany({
+            where: { cardId: { in: cardIds } },
+          }),
+          prisma.cardLabel.deleteMany({ where: { cardId: { in: cardIds } } }),
+          prisma.comment.deleteMany({ where: { cardId: { in: cardIds } } }),
+          prisma.attachment.deleteMany({ where: { cardId: { in: cardIds } } }),
+          prisma.activity.deleteMany({ where: { cardId: { in: cardIds } } }),
+          prisma.card.deleteMany({ where: { id: { in: cardIds } } }),
+        ]
+      : []),
+    ...(columnIds.length
+      ? [prisma.column.deleteMany({ where: { id: { in: columnIds } } })]
+      : []),
+    prisma.board.delete({ where: { id } }),
+  ]);
+}

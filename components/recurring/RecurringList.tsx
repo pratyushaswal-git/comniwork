@@ -217,7 +217,7 @@ export function RecurringList({
                     className="text-indigo-600 flex-shrink-0"
                   />
                   <Link
-                    href={`/${r.workspaceSlug}/boards/${r.boardId}`}
+                    href={`/${r.workspaceSlug}/boards/${r.boardId}?card=${r.id}`}
                     className="text-[14px] font-semibold text-ink-900 truncate hover:text-indigo-600"
                   >
                     {r.title}
@@ -328,7 +328,7 @@ export function RecurringList({
                     className="text-indigo-600 flex-shrink-0"
                   />
                   <Link
-                    href={`/${r.workspaceSlug}/boards/${r.boardId}`}
+                    href={`/${r.workspaceSlug}/boards/${r.boardId}?card=${r.id}`}
                     className="text-[14px] font-semibold text-ink-900 hover:text-indigo-600"
                   >
                     {r.title}

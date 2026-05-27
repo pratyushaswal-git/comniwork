@@ -8,15 +8,18 @@ import { Avatar } from "@/components/ui/Avatar";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
 import { apiPost } from "@/lib/api-client";
 import type {
+  CalendarBoardTarget,
   CalendarCardRow,
-  QuickAddTarget,
 } from "@/lib/data/cards";
 import { PRIO } from "@/lib/mock-data";
 import type { Priority } from "@/types";
 
 interface CalendarViewProps {
   cards: CalendarCardRow[];
-  quickAdd: QuickAddTarget | null;
+  // Every board in the workspace with its quick-add target column.
+  // The user picks a board to scope the calendar; quick-add then
+  // routes to that board's column.
+  boardTargets: CalendarBoardTarget[];
 }
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -63,7 +66,17 @@ function startOfWeek(d: Date): Date {
   return x;
 }
 
-export function CalendarView({ cards, quickAdd }: CalendarViewProps) {
+export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
+  // Board scope: null = "All boards" (read-only across the workspace).
+  // Quick-add is disabled in All-boards mode because we don't know
+  // which board the new card belongs to.
+  const [boardScope, setBoardScope] = useState<string | null>(
+    boardTargets[0]?.boardId ?? null,
+  );
+  const activeBoardTarget = useMemo(
+    () => boardTargets.find((b) => b.boardId === boardScope) ?? null,
+    [boardScope, boardTargets],
+  );
   const router = useRouter();
   const today = useMemo(() => new Date(), []);
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
@@ -104,9 +117,10 @@ export function CalendarView({ cards, quickAdd }: CalendarViewProps) {
     );
   }, [cards]);
 
-  // Apply filters once → bucket by date key.
+  // Apply board scope + filters once → bucket by date key.
   const filteredCards = useMemo(() => {
     return cards.filter((c) => {
+      if (boardScope && c.boardId !== boardScope) return false;
       if (assigneeFilter.size > 0) {
         const hit = c.assignees.some((a) => assigneeFilter.has(a.id));
         if (!hit) return false;
@@ -119,7 +133,7 @@ export function CalendarView({ cards, quickAdd }: CalendarViewProps) {
       }
       return true;
     });
-  }, [cards, assigneeFilter, priorityFilter, labelFilter]);
+  }, [cards, boardScope, assigneeFilter, priorityFilter, labelFilter]);
 
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarCardRow[]>();
@@ -277,15 +291,21 @@ export function CalendarView({ cards, quickAdd }: CalendarViewProps) {
   }, [viewMode, viewYear, viewMonth, weekAnchor]);
 
   async function handleQuickAdd() {
-    if (!quickAdd) {
+    if (!activeBoardTarget) {
       window.alert(
-        "Create a board first — quick task creation needs at least one board with columns.",
+        "Pick a board from the picker above to add a card. (\"All boards\" view is read-only.)",
+      );
+      return;
+    }
+    if (!activeBoardTarget.columnId) {
+      window.alert(
+        `Board "${activeBoardTarget.boardName}" has no columns yet. Open the board and add a column first.`,
       );
       return;
     }
     const title = window
       .prompt(
-        `New task for ${MONTH_NAMES[selectedDate.getMonth()]} ${selectedDate.getDate()}`,
+        `New task on "${activeBoardTarget.boardName}" for ${MONTH_NAMES[selectedDate.getMonth()]} ${selectedDate.getDate()}`,
       )
       ?.trim();
     if (!title) return;
@@ -299,7 +319,7 @@ export function CalendarView({ cards, quickAdd }: CalendarViewProps) {
       0,
     );
     const res = await apiPost("/api/cards", {
-      columnId: quickAdd.columnId,
+      columnId: activeBoardTarget.columnId,
       title,
       dueDate: due.toISOString(),
     });
@@ -344,6 +364,27 @@ export function CalendarView({ cards, quickAdd }: CalendarViewProps) {
           </button>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {/* Board scope picker */}
+          {boardTargets.length > 0 && (
+            <label className="inline-flex items-center gap-1.5 text-[12px] text-ink-600">
+              <I.Board size={13} className="text-ink-400" />
+              <select
+                value={boardScope ?? ""}
+                onChange={(e) =>
+                  setBoardScope(e.target.value === "" ? null : e.target.value)
+                }
+                className="bg-white border border-ink-200 hover:border-ink-300 rounded-md px-2 py-1 text-[12px] font-medium text-ink-700 focus:outline-none focus:ring-2 focus:ring-indigo-600/30"
+              >
+                <option value="">All boards</option>
+                {boardTargets.map((b) => (
+                  <option key={b.boardId} value={b.boardId}>
+                    {b.boardName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
           {/* View mode toggle */}
           <div className="flex bg-ink-100 rounded-md p-0.5">
             <button
@@ -625,7 +666,7 @@ export function CalendarView({ cards, quickAdd }: CalendarViewProps) {
             <button
               type="button"
               onClick={handleQuickAdd}
-              disabled={creatingFor === selectedKey || !quickAdd}
+              disabled={creatingFor === selectedKey || !activeBoardTarget}
               className="w-full text-[12px] text-ink-500 hover:text-indigo-600 border border-dashed border-ink-300 hover:border-indigo-300 rounded-lg py-2.5 mt-2 flex items-center justify-center gap-1.5 transition disabled:opacity-60"
             >
               <I.PlusSm />{" "}
@@ -633,11 +674,18 @@ export function CalendarView({ cards, quickAdd }: CalendarViewProps) {
                 ? "Creating…"
                 : `New Card for ${MONTH_NAMES[selectedDate.getMonth()]} ${selectedDate.getDate()}`}
             </button>
-            {quickAdd && (
+            {activeBoardTarget ? (
               <p className="text-[10.5px] text-ink-400 text-center pt-1">
-                Adds to {quickAdd.boardName} · {quickAdd.columnName}
+                Adds to {activeBoardTarget.boardName}
+                {activeBoardTarget.columnName
+                  ? ` · ${activeBoardTarget.columnName}`
+                  : " (no column yet)"}
               </p>
-            )}
+            ) : boardScope === null ? (
+              <p className="text-[10.5px] text-ink-400 text-center pt-1">
+                Pick a board to enable quick-add.
+              </p>
+            ) : null}
           </div>
         </aside>
       </div>
