@@ -277,6 +277,26 @@ export function Board({ board, members }: BoardProps) {
     setMounted(true);
   }, []);
 
+  // Render only one of the desktop / mobile branches at a time. Previously
+  // both blocks were always in the DOM (hidden via `md:` Tailwind classes)
+  // which meant a card visible in the mobile single-column view AND in the
+  // desktop view registered two `useSortable({ id: card.id })` hooks with
+  // the SAME id — dnd-kit's internal cache then gets confused on the next
+  // drag. Symptom: cards in the column the mobile view defaults to
+  // (In Progress) would start their overlay at (0, 0).
+  //
+  // SSR defaults to desktop (`isMobileView = false`); after mount we use
+  // matchMedia to flip to mobile when the viewport is < 768px.
+  const [isMobileView, setIsMobileView] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mql = window.matchMedia("(max-width: 767px)");
+    setIsMobileView(mql.matches);
+    const handler = (e: MediaQueryListEvent) => setIsMobileView(e.matches);
+    mql.addEventListener("change", handler);
+    return () => mql.removeEventListener("change", handler);
+  }, []);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, {
@@ -754,7 +774,10 @@ export function Board({ board, members }: BoardProps) {
           setActiveColumnId(null);
         }}
       >
-        {/* Desktop columns */}
+        {/* Desktop columns — only mounted when viewport is desktop, so cards
+            in the In Progress column (the mobile view's default) don't get
+            a duplicate `useSortable` hook registered with the same id. */}
+        {!isMobileView && (
         <div className="hidden md:flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
           <ConditionalHorizontalSortableContext
             enabled={dragEnabled}
@@ -788,8 +811,11 @@ export function Board({ board, members }: BoardProps) {
             </div>
           </ConditionalHorizontalSortableContext>
         </div>
+        )}
 
-        {/* Mobile single-column view (cards stay sortable within their column) */}
+        {/* Mobile single-column view — gated on isMobileView for the same
+            duplicate-id-registration reason as the desktop block above. */}
+        {isMobileView && (
         <div className="md:hidden flex-1 flex flex-col min-h-0">
         <div className="bg-white border-b border-ink-100 px-4 py-3 flex items-center gap-3">
           <button
@@ -866,6 +892,7 @@ export function Board({ board, members }: BoardProps) {
           </div>
         </ConditionalSortableContext>
         </div>
+        )}
 
         {mounted && (
           // dropAnimation={null} skips the snap-back animation. Without
