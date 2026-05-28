@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { I } from "@/components/icons";
+import { Workspace } from "@/components/ui/Workspace";
 import { apiGet, apiPatch, apiPost } from "@/lib/api-client";
+import type { PendingInviteForUser } from "@/lib/data/invites";
 import type { NotificationRow } from "@/lib/data/notifications";
 
 interface NotificationsDropdownProps {
@@ -40,6 +43,8 @@ function typeBadge(type: string): {
       };
     case "CARD_MOVED":
       return { bg: "bg-sky-500/15", fg: "text-sky-600", icon: I.Move };
+    case "WORKSPACE_INVITE":
+      return { bg: "bg-indigo-500/15", fg: "text-indigo-600", icon: I.User };
     default:
       return { bg: "bg-ink-100", fg: "text-ink-500", icon: I.Bell };
   }
@@ -62,11 +67,14 @@ export function NotificationsDropdown({
   onClose,
   onUnreadCountChange,
 }: NotificationsDropdownProps) {
+  const router = useRouter();
   const [items, setItems] = useState<NotificationRow[] | null>(null);
+  const [invites, setInvites] = useState<PendingInviteForUser[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [actingInviteId, setActingInviteId] = useState<string | null>(null);
 
-  // ——— Initial fetch ———
+  // ——— Initial fetch (notifications + pending invites) ———
   useEffect(() => {
     let ignore = false;
     apiGet<{ items: NotificationRow[]; unreadCount: number }>(
@@ -80,10 +88,37 @@ export function NotificationsDropdown({
       setItems(res.data.items);
       onUnreadCountChange?.(res.data.unreadCount);
     });
+    apiGet<{ items: PendingInviteForUser[] }>("/api/invites").then((res) => {
+      if (ignore) return;
+      if (res.data) setInvites(res.data.items);
+    });
     return () => {
       ignore = true;
     };
   }, [onUnreadCountChange]);
+
+  async function handleAcceptInvite(id: string) {
+    setActingInviteId(id);
+    const res = await apiPost(`/api/invites/${id}/accept`);
+    setActingInviteId(null);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    setInvites((curr) => curr.filter((i) => i.id !== id));
+    router.refresh();
+  }
+
+  async function handleDeclineInvite(id: string) {
+    setActingInviteId(id);
+    const res = await apiPost(`/api/invites/${id}/decline`);
+    setActingInviteId(null);
+    if (res.error) {
+      window.alert(res.error);
+      return;
+    }
+    setInvites((curr) => curr.filter((i) => i.id !== id));
+  }
 
   // Esc to close
   useEffect(() => {
@@ -205,6 +240,52 @@ export function NotificationsDropdown({
 
           {/* List */}
           <div className="overflow-y-auto divide-y divide-ink-100 flex-1">
+            {/* Pending workspace invitations — actionable, pinned on top */}
+            {invites.length > 0 && (
+              <div className="bg-indigo-50/40">
+                <div className="px-4 pt-3 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-indigo-600">
+                  Invitations
+                </div>
+                {invites.map((inv) => (
+                  <div key={inv.id} className="px-4 py-3 flex items-start gap-3">
+                    <Workspace
+                      name={inv.workspace.name}
+                      size={32}
+                      color={inv.workspace.color}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[13px] text-ink-900 leading-snug">
+                        <span className="font-semibold">
+                          {inv.invitedByName}
+                        </span>{" "}
+                        invited you to{" "}
+                        <span className="font-semibold">
+                          {inv.workspace.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-2">
+                        <button
+                          type="button"
+                          onClick={() => handleAcceptInvite(inv.id)}
+                          disabled={actingInviteId === inv.id}
+                          className="text-[12px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 rounded-md px-3 py-1.5"
+                        >
+                          {actingInviteId === inv.id ? "Joining…" : "Accept"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeclineInvite(inv.id)}
+                          disabled={actingInviteId === inv.id}
+                          className="text-[12px] font-medium text-ink-600 hover:text-rose-500 disabled:opacity-60 rounded-md px-3 py-1.5 border border-ink-200 hover:border-rose-200"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             {loadError && (
               <div className="text-center text-[12.5px] text-rose-500 py-10 px-6">
                 {loadError}
@@ -215,16 +296,19 @@ export function NotificationsDropdown({
                 Loading…
               </div>
             )}
-            {!loadError && items !== null && visible.length === 0 && (
-              <div className="text-center text-[12px] text-ink-400 py-14 px-6">
-                <I.Check size={26} className="mx-auto text-emerald-500 mb-2" />
-                {filter === "all"
-                  ? "No notifications yet."
-                  : filter === "unread"
-                    ? "You're all caught up."
-                    : "No mentions."}
-              </div>
-            )}
+            {!loadError &&
+              items !== null &&
+              visible.length === 0 &&
+              !(filter === "all" && invites.length > 0) && (
+                <div className="text-center text-[12px] text-ink-400 py-14 px-6">
+                  <I.Check size={26} className="mx-auto text-emerald-500 mb-2" />
+                  {filter === "all"
+                    ? "No notifications yet."
+                    : filter === "unread"
+                      ? "You're all caught up."
+                      : "No mentions."}
+                </div>
+              )}
             {visible.map((n) => (
               <NotifRow key={n.id} n={n} onMark={markOne} onClose={onClose} />
             ))}

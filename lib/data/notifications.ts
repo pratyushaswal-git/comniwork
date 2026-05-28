@@ -69,7 +69,8 @@ export type NotificationType =
   | "MENTIONED"
   | "DUE_SOON"
   | "OVERDUE"
-  | "CARD_MOVED";
+  | "CARD_MOVED"
+  | "WORKSPACE_INVITE";
 
 interface CardLineageForLink {
   id: string;

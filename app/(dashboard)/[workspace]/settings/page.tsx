@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { WorkspaceSettings } from "@/components/settings/WorkspaceSettings";
 import { getCurrentUser } from "@/lib/auth";
+import { getWorkspacePendingInvites } from "@/lib/data/invites";
 import {
   getWorkspaceBySlug,
   getWorkspaceMembers,
@@ -17,7 +18,10 @@ export default async function WorkspaceSettingsPage({
   const workspace = await getWorkspaceBySlug(params.workspace, user.id);
   if (!workspace) notFound();
 
-  const members = await getWorkspaceMembers(workspace.id);
+  const [members, pendingInvites] = await Promise.all([
+    getWorkspaceMembers(workspace.id),
+    getWorkspacePendingInvites(workspace.id),
+  ]);
 
   return (
     <WorkspaceSettings
@@ -29,6 +33,7 @@ export default async function WorkspaceSettingsPage({
         icon: workspace.icon ?? null,
       }}
       members={members}
+      pendingInvites={pendingInvites}
       currentUserId={user.id}
     />
   );

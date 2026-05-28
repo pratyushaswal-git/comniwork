@@ -19,12 +19,14 @@ model User {
   name          String
   avatarUrl     String?
   createdAt     DateTime          @default(now())
-  workspaces    WorkspaceMember[]
-  assignedCards CardAssignee[]
-  comments      Comment[]
-  notifications Notification[]
-  activities    Activity[]
-  notes         Note[]
+  workspaces      WorkspaceMember[]
+  assignedCards   CardAssignee[]
+  comments        Comment[]
+  notifications   Notification[]
+  activities      Activity[]
+  notes           Note[]
+  invitesReceived WorkspaceInvite[] @relation("InvitesReceived")
+  invitesSent     WorkspaceInvite[] @relation("InvitesSent")
 }
 
 model Workspace {
@@ -38,6 +40,29 @@ model Workspace {
   boards    Board[]
   notes     Note[]
   labels    Label[]
+  invites   WorkspaceInvite[]
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+model WorkspaceInvite {
+  id            String       @id @default(cuid())
+  workspaceId   String
+  invitedUserId String
+  invitedById   String
+  status        InviteStatus @default(PENDING)
+  createdAt     DateTime     @default(now())
+  respondedAt   DateTime?
+  workspace     Workspace    @relation(fields: [workspaceId], references: [id])
+  invitedUser   User         @relation("InvitesReceived", fields: [invitedUserId], references: [id])
+  invitedBy     User         @relation("InvitesSent", fields: [invitedById], references: [id])
+
+  @@unique([workspaceId, invitedUserId])
+  @@index([invitedUserId, status])
 }
 
 // No role field — all members have identical full access.
