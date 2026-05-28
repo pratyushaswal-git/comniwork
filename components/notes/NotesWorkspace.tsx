@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Workspace } from "@/components/ui/Workspace";
@@ -444,11 +444,18 @@ function NoteGroup({
   const editable = !!folderName;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(folderName ?? "");
+  // Guard against the onBlur / Enter / parent-unmount race: Enter
+  // explicitly commits and Esc explicitly cancels, but both also
+  // trigger blur — without a fired-once flag the PATCH could fire
+  // twice and the second one races the optimistic state.
+  const committedRef = useRef(false);
 
-  async function saveRename() {
-    const next = draft.trim();
+  async function saveRename(cancel = false) {
+    if (committedRef.current) return;
+    committedRef.current = true;
+    const next = cancel ? folderName ?? "" : draft.trim();
     setEditing(false);
-    if (!next || next === folderName) return;
+    if (cancel || !next || next === folderName) return;
     await onRenameFolder?.(next);
   }
 
@@ -461,14 +468,14 @@ function NoteGroup({
             autoFocus
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onBlur={saveRename}
+            onBlur={() => void saveRename()}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
                 void saveRename();
               } else if (e.key === "Escape") {
                 setDraft(folderName ?? "");
-                setEditing(false);
+                void saveRename(true);
               }
             }}
             className="bg-white border border-ink-200 rounded px-1 py-0 text-[10px] uppercase font-bold tracking-wider text-ink-700 outline-none focus:border-indigo-600"
@@ -481,7 +488,11 @@ function NoteGroup({
           <span className="ml-auto opacity-0 group-hover/grp:opacity-100 flex items-center gap-0.5">
             <button
               type="button"
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                committedRef.current = false;
+                setDraft(folderName ?? "");
+                setEditing(true);
+              }}
               title="Rename folder"
               className="p-0.5 hover:text-indigo-600"
             >
