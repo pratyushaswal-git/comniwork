@@ -15,6 +15,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { LabelPill } from "@/components/ui/LabelPill";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
 import { Toggle } from "@/components/ui/Toggle";
 import { Workspace } from "@/components/ui/Workspace";
@@ -253,7 +254,7 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
   if (!detail) {
     return (
       <ModalShell onClose={onClose}>
-        <div className="p-12 text-center text-ink-400 text-sm">Loading…</div>
+        <CardModalSkeleton />
       </ModalShell>
     );
   }
@@ -608,6 +609,38 @@ function ModalShell({
         {children}
       </div>
     </div>
+  );
+}
+
+// Structured placeholder shown while the card detail loads — mirrors the
+// two-panel layout so the modal doesn't visibly reflow when data arrives.
+function CardModalSkeleton() {
+  return (
+    <>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <div className="px-5 sm:px-7 pt-6 pb-3">
+          <Skeleton className="h-3 w-48" />
+        </div>
+        <div className="px-5 sm:px-7 space-y-4 pb-6">
+          <Skeleton className="h-7 w-3/4" />
+          <Skeleton className="h-3.5 w-full" />
+          <Skeleton className="h-3.5 w-5/6" />
+          <Skeleton className="h-3.5 w-2/3" />
+          <div className="pt-4 space-y-2">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-20 w-full rounded-lg" />
+          </div>
+        </div>
+      </div>
+      <div className="md:w-[300px] md:border-l border-ink-200 bg-ink-50 px-5 sm:px-6 py-6 space-y-5">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="space-y-2">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-8 w-full rounded-lg" />
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
