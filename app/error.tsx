@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { signOut } from "@/app/(auth)/actions";
 import { Wordmark } from "@/components/ui/Wordmark";
 
 export default function Error({
@@ -25,7 +26,7 @@ export default function Error({
         An unexpected error occurred. You can try again, or head back to your
         dashboard.
       </p>
-      <div className="mt-6 flex items-center gap-2">
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
           onClick={reset}
@@ -39,6 +40,13 @@ export default function Error({
         >
           Back to dashboard
         </Link>
+        <button
+          type="button"
+          onClick={() => signOut()}
+          className="inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-ink-500 hover:bg-ink-100 transition-colors"
+        >
+          Sign out
+        </button>
       </div>
     </main>
   );

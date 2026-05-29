@@ -19,16 +19,25 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
 
   let dbUser = await prisma.user.findUnique({ where: { id: user.id } });
   if (!dbUser) {
-    dbUser = await prisma.user.create({
-      data: {
-        id: user.id,
-        email: user.email ?? `${user.id}@comniwork.local`,
-        name:
-          (user.user_metadata?.name as string | undefined) ??
-          user.email?.split("@")[0] ??
-          "User",
-      },
-    });
+    const email = user.email ?? `${user.id}@comniwork.local`;
+    const name =
+      (user.user_metadata?.name as string | undefined) ??
+      user.email?.split("@")[0] ??
+      "User";
+
+    // An orphaned profile may already exist for this email — e.g. the Supabase
+    // auth user was deleted and recreated with a NEW id, while the old profile
+    // row (keyed by the old id, same unique email) lingered. Reuse that row
+    // instead of hitting the unique-email constraint on create. Supabase keeps
+    // emails unique in auth.users, so a match here is safe to adopt.
+    const orphan = await prisma.user.findUnique({ where: { email } });
+    if (orphan) {
+      dbUser = orphan;
+    } else {
+      dbUser = await prisma.user.create({
+        data: { id: user.id, email, name },
+      });
+    }
   }
   return dbUser;
 });
