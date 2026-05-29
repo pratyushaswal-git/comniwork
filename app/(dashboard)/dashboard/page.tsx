@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { I } from "@/components/icons";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { TaskRow } from "@/components/dashboard/TaskRow";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { getCurrentUser } from "@/lib/auth";
 import {
   getCardsAssignedToUser,
@@ -146,9 +147,11 @@ export default async function DashboardPage() {
               ))}
             </div>
           ) : (
-            <div className="bg-surface border border-ink-200 rounded-xl shadow-card p-8 text-center text-sm text-ink-500">
-              You&apos;re all caught up — no open tasks assigned to you.
-            </div>
+            <EmptyState
+              icon={<I.Check size={20} />}
+              title="You're all caught up"
+              description="No open tasks are assigned to you right now. New assignments will show up here."
+            />
           )}
         </section>
 

@@ -3,15 +3,13 @@
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { signOut } from "@/app/(auth)/actions";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
-import { useDialogs } from "@/components/ui/DialogProvider";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Workspace } from "@/components/ui/Workspace";
 import { Wordmark } from "@/components/ui/Wordmark";
-import { apiPost } from "@/lib/api-client";
+import { CreateWorkspaceModal } from "@/components/layout/CreateWorkspaceModal";
 import type { WorkspaceLite } from "@/lib/data/workspaces";
 import { avatarColor } from "@/lib/utils";
 import type { ChromeUser } from "@/types";
@@ -25,8 +23,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { prompt } = useDialogs();
-  const [creatingWs, setCreatingWs] = useState(false);
+  const [createWsOpen, setCreateWsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -49,27 +46,6 @@ export function Sidebar({
     };
   }, [accountMenuOpen]);
 
-  async function handleNewWorkspace() {
-    if (creatingWs) return;
-    const name = (
-      await prompt({
-        title: "New workspace",
-        label: "Workspace name",
-        placeholder: "e.g. Marketing",
-        confirmLabel: "Create",
-      })
-    )?.trim();
-    if (!name) return;
-    setCreatingWs(true);
-    const res = await apiPost<{ slug: string }>("/api/workspaces", { name });
-    setCreatingWs(false);
-    if (res.error || !res.data) {
-      toast.error(res.error ?? "Failed to create workspace.");
-      return;
-    }
-    router.push(`/${res.data.slug}/boards`);
-    router.refresh();
-  }
   const slugFromPath = pathname.split("/")[1];
   const activeWorkspace =
     workspaces.find((w) => w.slug === slugFromPath) ?? workspaces[0] ?? null;
@@ -118,6 +94,7 @@ export function Sidebar({
   const collapsed = /\/boards\/[^/]+/.test(pathname);
 
   return (
+    <>
     <aside
       className={`hidden md:flex ${
         collapsed ? "w-[56px]" : "w-[244px]"
@@ -173,16 +150,13 @@ export function Sidebar({
             })}
             <button
               type="button"
-              onClick={handleNewWorkspace}
-              disabled={creatingWs}
-              className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-indigo-300 hover:text-white hover:bg-surface/5 cursor-pointer disabled:opacity-60"
+              onClick={() => setCreateWsOpen(true)}
+              className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-indigo-300 hover:text-white hover:bg-surface/5 cursor-pointer"
             >
               <div className="w-[22px] h-[22px] rounded-md border border-dashed border-indigo-400/40 flex items-center justify-center">
                 <I.PlusSm />
               </div>
-              <span className="text-sm">
-                {creatingWs ? "Creating…" : "New Workspace"}
-              </span>
+              <span className="text-sm">New Workspace</span>
             </button>
           </div>
         </div>
@@ -312,5 +286,16 @@ export function Sidebar({
         )}
       </div>
     </aside>
+    {createWsOpen && (
+      <CreateWorkspaceModal
+        onClose={() => setCreateWsOpen(false)}
+        onCreated={(slug) => {
+          setCreateWsOpen(false);
+          router.push(`/${slug}/boards`);
+          router.refresh();
+        }}
+      />
+    )}
+    </>
   );
 }

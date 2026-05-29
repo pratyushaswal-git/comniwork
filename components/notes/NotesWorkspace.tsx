@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { useDialogs } from "@/components/ui/DialogProvider";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Workspace } from "@/components/ui/Workspace";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
 import type { NoteRow } from "@/lib/data/notes";
@@ -409,10 +410,27 @@ export function NotesWorkspace({
             </div>
           </div>
         ) : (
-          <div className="h-full flex items-center justify-center text-[13px] text-ink-400 px-5">
-            Select a note, or hit{" "}
-            <span className="font-semibold text-ink-600">+ New</span> to create
-            one.
+          <div className="h-full flex items-center justify-center px-5 py-10">
+            <EmptyState
+              className="w-full max-w-md"
+              icon={<I.Notes size={20} />}
+              title={notes.length === 0 ? "No notes yet" : "No note selected"}
+              description={
+                notes.length === 0
+                  ? "Capture docs, specs, and meeting notes for this workspace."
+                  : "Pick a note from the list, or create a new one."
+              }
+              action={
+                <button
+                  type="button"
+                  onClick={createNote}
+                  disabled={creating}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 px-3.5 py-2 text-sm font-semibold text-white transition-colors"
+                >
+                  <I.Plus size={15} /> {creating ? "Creating…" : "New note"}
+                </button>
+              }
+            />
           </div>
         )}
       </section>

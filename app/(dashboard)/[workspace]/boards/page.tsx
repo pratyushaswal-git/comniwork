@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { NewBoardButton } from "@/components/actions/NewBoardButton";
 import { BoardCard } from "@/components/boards/BoardCard";
 import { I } from "@/components/icons";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Workspace } from "@/components/ui/Workspace";
 import { getCurrentUser } from "@/lib/auth";
 import { getBoardsByWorkspace } from "@/lib/data/boards";
@@ -40,17 +41,13 @@ export default async function BoardsListPage({
         </div>
 
         {boards.length === 0 ? (
-          <div className="mt-8 bg-surface border border-ink-200 rounded-xl shadow-card p-10 text-center">
-            <div className="w-12 h-12 rounded-full bg-ink-100 inline-flex items-center justify-center text-ink-400 mb-3">
-              <I.Board size={20} />
-            </div>
-            <h2 className="text-base font-semibold text-ink-900">
-              No boards yet
-            </h2>
-            <p className="text-sm text-ink-500 mt-1">
-              Create your first board to start organising work.
-            </p>
-          </div>
+          <EmptyState
+            className="mt-8"
+            icon={<I.Board size={20} />}
+            title="No boards yet"
+            description="Create your first board to start organising work into columns and cards."
+            action={<NewBoardButton workspaceId={ws.id} workspaceSlug={ws.slug} />}
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-7">
             {boards.map((b) => (
