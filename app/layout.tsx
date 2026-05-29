@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -14,10 +14,42 @@ const jetBrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
-  title: "Comniwork — Work together, simply.",
+  metadataBase: new URL(appUrl),
+  title: {
+    default: "Comniwork — Work together, simply.",
+    template: "%s · Comniwork",
+  },
   description:
     "Comniwork is a work management app for teams: Kanban boards, recurring tasks, notes, and calendar.",
+  applicationName: "Comniwork",
+  keywords: [
+    "work management",
+    "kanban",
+    "recurring tasks",
+    "team notes",
+    "project calendar",
+  ],
+  openGraph: {
+    type: "website",
+    siteName: "Comniwork",
+    title: "Comniwork — Work together, simply.",
+    description:
+      "Kanban boards, recurring tasks, notes, and calendar — for your whole team.",
+    url: appUrl,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Comniwork — Work together, simply.",
+    description:
+      "Kanban boards, recurring tasks, notes, and calendar — for your whole team.",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#4F46E5",
 };
 
 export default function RootLayout({

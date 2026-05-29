@@ -1,0 +1,18 @@
+import type { MetadataRoute } from "next";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: "Comniwork",
+    short_name: "Comniwork",
+    description:
+      "Work management for teams: Kanban boards, recurring tasks, notes, and calendar.",
+    start_url: "/dashboard",
+    display: "standalone",
+    background_color: "#F8FAFC",
+    theme_color: "#4F46E5",
+    icons: [
+      { src: "/icon.svg", type: "image/svg+xml", sizes: "any" },
+      { src: "/apple-icon.png", type: "image/png", sizes: "180x180" },
+    ],
+  };
+}
