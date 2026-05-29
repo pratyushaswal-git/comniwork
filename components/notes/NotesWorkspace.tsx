@@ -256,7 +256,7 @@ export function NotesWorkspace({
       <aside
         className={`${
           mobileView === "list" ? "flex flex-1" : "hidden"
-        } md:flex md:flex-none md:flex-1-0-auto md:w-[300px] flex-shrink-0 border-b md:border-b-0 md:border-r border-ink-200 bg-white flex-col min-h-0`}
+        } md:flex md:flex-none md:flex-1-0-auto md:w-[300px] flex-shrink-0 border-b md:border-b-0 md:border-r border-ink-200 bg-surface flex-col min-h-0`}
       >
         <div className="px-4 pt-4 pb-3 border-b border-ink-100">
           <div className="flex items-center gap-2 text-[12px] text-ink-500 mb-1.5">
@@ -398,7 +398,7 @@ export function NotesWorkspace({
               )}
             </div>
 
-            <div className="mt-5 bg-white border border-ink-200 rounded-xl shadow-card px-5 py-4">
+            <div className="mt-5 bg-surface border border-ink-200 rounded-xl shadow-card px-5 py-4">
               <NoteEditor
                 content={draftContent}
                 onChange={setDraftContent}
@@ -487,7 +487,7 @@ function NoteGroup({
                 void saveRename(true);
               }
             }}
-            className="bg-white border border-ink-200 rounded px-1 py-0 text-[10px] uppercase font-bold tracking-wider text-ink-700 outline-none focus:border-indigo-600"
+            className="bg-surface border border-ink-200 rounded px-1 py-0 text-[10px] uppercase font-bold tracking-wider text-ink-700 outline-none focus:border-indigo-600"
           />
         ) : (
           <span>{label}</span>
@@ -590,7 +590,7 @@ function FolderPicker({
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="Move to folder"
-        className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-700 bg-white border border-ink-200 hover:border-ink-300 rounded-md px-2.5 py-1.5"
+        className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-700 bg-surface border border-ink-200 hover:border-ink-300 rounded-md px-2.5 py-1.5"
       >
         <I.Folder size={13} className="text-ink-400" />
         {current ?? "Uncategorized"}
@@ -602,7 +602,7 @@ function FolderPicker({
             className="fixed inset-0 z-30"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute right-0 top-[calc(100%+4px)] z-40 w-48 bg-white rounded-lg shadow-modal border border-ink-200 overflow-hidden py-1 max-h-[260px] overflow-y-auto">
+          <div className="absolute right-0 top-[calc(100%+4px)] z-40 w-48 bg-surface rounded-lg shadow-modal border border-ink-200 overflow-hidden py-1 max-h-[260px] overflow-y-auto">
             <button
               type="button"
               onClick={() => {

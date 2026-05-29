@@ -336,7 +336,7 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
               onChange={(e) => setDescription(e.target.value)}
               rows={4}
               placeholder="Add a description…"
-              className="w-full text-[14px] text-ink-700 leading-relaxed bg-ink-50 focus:bg-white border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg px-3 py-2 outline-none resize-y transition"
+              className="w-full text-[14px] text-ink-700 leading-relaxed bg-ink-50 focus:bg-surface border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg px-3 py-2 outline-none resize-y transition"
             />
           </section>
 
@@ -411,7 +411,7 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
                     (d) => ({ ...d, dueDate: iso }),
                   );
                 }}
-                className="flex-1 bg-white border border-ink-200 hover:border-ink-300 rounded-md px-2 py-1.5 text-[12.5px]"
+                className="flex-1 bg-surface border border-ink-200 hover:border-ink-300 rounded-md px-2 py-1.5 text-[12.5px]"
               />
               {due && (
                 <button
@@ -456,7 +456,7 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
                 const p = e.target.value as Priority;
                 void patchCard({ priority: p }, (d) => ({ ...d, priority: p }));
               }}
-              className="w-full bg-white border border-ink-200 hover:border-ink-300 rounded-md px-2 py-1.5 font-medium"
+              className="w-full bg-surface border border-ink-200 hover:border-ink-300 rounded-md px-2 py-1.5 font-medium"
             >
               {PRIORITIES.map((p) => (
                 <option key={p} value={p}>
@@ -482,7 +482,7 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
           </DetailRow>
 
           <DetailRow label="Recurring">
-            <div className="bg-white border border-ink-200 rounded-md p-2.5">
+            <div className="bg-surface border border-ink-200 rounded-md p-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-ink-800 font-medium inline-flex items-center gap-1.5">
                   <I.Repeat size={13} className="text-indigo-600" />
@@ -571,7 +571,7 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
                       ?.name ?? d.columnName,
                 }))
               }
-              className="w-full bg-white border border-ink-200 hover:border-ink-300 rounded-md px-2 py-1.5 font-medium"
+              className="w-full bg-surface border border-ink-200 hover:border-ink-300 rounded-md px-2 py-1.5 font-medium"
             >
               {detail.availableColumns.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -599,12 +599,12 @@ function ModalShell({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-ink-900/50 backdrop-blur-sm anim-fade"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-sm anim-fade"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="anim-modal bg-white rounded-2xl shadow-modal w-full max-w-[1080px] max-h-[92dvh] flex flex-col md:flex-row overflow-y-auto"
+        className="anim-modal bg-surface rounded-2xl shadow-modal w-full max-w-[1080px] max-h-[92dvh] flex flex-col md:flex-row overflow-y-auto"
       >
         {children}
       </div>
@@ -672,7 +672,7 @@ function AssigneesEditor({
             key={a.id}
             type="button"
             onClick={() => toggle(a.id)}
-            className="flex items-center gap-1.5 bg-white border border-ink-200 rounded-md px-1.5 py-1 hover:border-rose-300 group"
+            className="flex items-center gap-1.5 bg-surface border border-ink-200 rounded-md px-1.5 py-1 hover:border-rose-300 group"
             title={`Remove ${a.name}`}
           >
             <Avatar member={a} size={18} />
@@ -693,7 +693,7 @@ function AssigneesEditor({
       </div>
 
       {pickerOpen && (
-        <div className="absolute z-10 mt-1 bg-white border border-ink-200 rounded-lg shadow-modal w-[220px] max-h-[200px] overflow-y-auto">
+        <div className="absolute z-10 mt-1 bg-surface border border-ink-200 rounded-lg shadow-modal w-[220px] max-h-[200px] overflow-y-auto">
           {members.map((m) => {
             const checked = assignedIds.has(m.id);
             return (
@@ -813,7 +813,7 @@ function LabelsEditor({
       </div>
 
       {pickerOpen && (
-        <div className="absolute z-10 mt-1 bg-white border border-ink-200 rounded-lg shadow-modal w-[260px] max-h-[280px] overflow-y-auto p-2">
+        <div className="absolute z-10 mt-1 bg-surface border border-ink-200 rounded-lg shadow-modal w-[260px] max-h-[280px] overflow-y-auto p-2">
           <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500 px-1 pb-1">
             Workspace labels
           </div>
@@ -847,7 +847,7 @@ function LabelsEditor({
                 }
               }}
               placeholder="Label name…"
-              className="w-full text-[12px] bg-ink-50 focus:bg-white border border-ink-200 focus:border-indigo-600 rounded px-2 py-1 outline-none"
+              className="w-full text-[12px] bg-ink-50 focus:bg-surface border border-ink-200 focus:border-indigo-600 rounded px-2 py-1 outline-none"
             />
             <div className="flex items-center gap-1 mt-1.5 flex-wrap">
               {LABEL_PALETTE.map((c) => (
@@ -936,7 +936,7 @@ function LabelPickerRow({
             }
             if (e.key === "Escape") setEditing(false);
           }}
-          className="w-full text-[12px] bg-white border border-ink-200 focus:border-indigo-600 rounded px-2 py-1 outline-none"
+          className="w-full text-[12px] bg-surface border border-ink-200 focus:border-indigo-600 rounded px-2 py-1 outline-none"
         />
         <div className="flex items-center gap-1 flex-wrap">
           {LABEL_PALETTE.map((c) => (
@@ -1072,7 +1072,7 @@ function AttachmentsEditor({
       {attachments.map((a) => (
         <div
           key={a.id}
-          className="bg-white border border-ink-200 rounded-md px-2.5 py-2 flex items-center gap-2"
+          className="bg-surface border border-ink-200 rounded-md px-2.5 py-2 flex items-center gap-2"
         >
           <div className="w-8 h-8 rounded bg-ink-100 flex items-center justify-center flex-shrink-0">
             <I.Paperclip size={14} className="text-ink-500" />
@@ -1261,7 +1261,7 @@ function CommentsSection({
             }}
             rows={2}
             placeholder="Add a comment… (use @ to mention)"
-            className="w-full text-[13.5px] bg-ink-50 focus:bg-white border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg px-3 py-2 outline-none resize-none transition"
+            className="w-full text-[13.5px] bg-ink-50 focus:bg-surface border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg px-3 py-2 outline-none resize-none transition"
           />
           <button
             type="button"
@@ -1277,7 +1277,7 @@ function CommentsSection({
           </button>
 
           {mentionMatches.length > 0 && (
-            <div className="absolute left-0 right-0 bottom-full mb-1 bg-white border border-ink-200 rounded-lg shadow-modal z-10 max-h-[180px] overflow-y-auto">
+            <div className="absolute left-0 right-0 bottom-full mb-1 bg-surface border border-ink-200 rounded-lg shadow-modal z-10 max-h-[180px] overflow-y-auto">
               {mentionMatches.map((m) => (
                 <button
                   key={m.id}
@@ -1446,7 +1446,7 @@ function ChecklistsSection({
             }
           }}
           placeholder="New checklist…"
-          className="flex-1 text-[12.5px] bg-ink-50 focus:bg-white border border-ink-200 focus:border-indigo-600 rounded-md px-2.5 py-1.5 outline-none"
+          className="flex-1 text-[12.5px] bg-ink-50 focus:bg-surface border border-ink-200 focus:border-indigo-600 rounded-md px-2.5 py-1.5 outline-none"
         />
         <button
           type="button"

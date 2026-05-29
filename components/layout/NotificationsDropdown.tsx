@@ -179,7 +179,7 @@ export function NotificationsDropdown({
 
   return (
     <div className="fixed inset-0 z-40" onClick={onClose}>
-      <div className="absolute inset-0 bg-ink-900/30 backdrop-blur-[1px]" />
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px]" />
 
       {/* Mobile: full-screen sheet. Desktop: anchored dropdown. */}
       <div
@@ -187,7 +187,7 @@ export function NotificationsDropdown({
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="w-full h-full md:w-[440px] md:h-auto md:max-w-[calc(100vw-1.5rem)] bg-white md:rounded-xl shadow-panel border-0 md:border border-ink-200 overflow-hidden flex flex-col"
+          className="w-full h-full md:w-[440px] md:h-auto md:max-w-[calc(100vw-1.5rem)] bg-surface md:rounded-xl shadow-panel border-0 md:border border-ink-200 overflow-hidden flex flex-col"
           style={{ maxHeight: "100dvh" }}
         >
           {/* Header */}

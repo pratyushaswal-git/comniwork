@@ -26,7 +26,7 @@ export function TopBar({
   };
 
   return (
-    <div className="h-[60px] bg-white border-b border-ink-200 flex items-center gap-4 px-4 md:px-6 flex-shrink-0">
+    <div className="h-[60px] bg-surface border-b border-ink-200 flex items-center gap-4 px-4 md:px-6 flex-shrink-0">
       {/* Mobile wordmark (sidebar is hidden on mobile) */}
       <div className="md:hidden">
         <Wordmark size="base" />
@@ -66,7 +66,7 @@ export function TopBar({
                 className="fixed inset-0 z-30"
                 onClick={() => setMenuOpen(false)}
               />
-              <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-56 bg-white rounded-xl shadow-panel border border-ink-200 overflow-hidden anim-drawer">
+              <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-56 bg-surface rounded-xl shadow-panel border border-ink-200 overflow-hidden anim-drawer">
                 <div className="px-3 py-3 border-b border-ink-100">
                   <div className="text-[13px] font-semibold text-ink-900 truncate">
                     {user.name}

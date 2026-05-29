@@ -341,7 +341,7 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Header */}
-      <div className="px-5 sm:px-8 pt-6 pb-4 border-b border-ink-200 bg-white flex items-center justify-between gap-4 flex-wrap flex-shrink-0">
+      <div className="px-5 sm:px-8 pt-6 pb-4 border-b border-ink-200 bg-surface flex items-center justify-between gap-4 flex-wrap flex-shrink-0">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -380,7 +380,7 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
                 onChange={(e) =>
                   setBoardScope(e.target.value === "" ? null : e.target.value)
                 }
-                className="bg-white border border-ink-200 hover:border-ink-300 rounded-md px-2 py-1 text-[12px] font-medium text-ink-700 focus:outline-none focus:ring-2 focus:ring-indigo-600/30"
+                className="bg-surface border border-ink-200 hover:border-ink-300 rounded-md px-2 py-1 text-[12px] font-medium text-ink-700 focus:outline-none focus:ring-2 focus:ring-indigo-600/30"
               >
                 <option value="">All boards</option>
                 {boardTargets.map((b) => (
@@ -399,7 +399,7 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
               onClick={() => setViewMode("week")}
               className={`text-[12px] font-semibold px-2.5 py-1 rounded transition ${
                 viewMode === "week"
-                  ? "text-ink-900 bg-white shadow-card"
+                  ? "text-ink-900 bg-surface shadow-card"
                   : "text-ink-600"
               }`}
             >
@@ -410,7 +410,7 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
               onClick={() => setViewMode("month")}
               className={`text-[12px] font-semibold px-2.5 py-1 rounded transition ${
                 viewMode === "month"
-                  ? "text-ink-900 bg-white shadow-card"
+                  ? "text-ink-900 bg-surface shadow-card"
                   : "text-ink-600"
               }`}
             >
@@ -556,7 +556,7 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
                   className={`relative text-left rounded-lg p-1.5 transition flex flex-col gap-1 overflow-hidden border ${
                     !inMonth
                       ? "bg-ink-100/40 text-ink-300 border-transparent"
-                      : "bg-white border-ink-200 hover:border-indigo-600/40"
+                      : "bg-surface border-ink-200 hover:border-indigo-600/40"
                   } ${
                     isSel ? "ring-2 ring-indigo-600/40 border-indigo-600/40" : ""
                   } ${hasOverdue && !isToday ? "bg-rose-500/[.04]" : ""}`}
@@ -618,7 +618,7 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
         </div>
 
         {/* Side panel */}
-        <aside className="w-full md:w-[300px] flex-shrink-0 bg-white border-t md:border-t-0 md:border-l border-ink-200 flex flex-col md:min-h-0">
+        <aside className="w-full md:w-[300px] flex-shrink-0 bg-surface border-t md:border-t-0 md:border-l border-ink-200 flex flex-col md:min-h-0">
           <div className="p-5 border-b border-ink-100">
             <div className="text-[11px] uppercase tracking-wider text-ink-500 font-bold">
               {selectedWeekday}
@@ -646,7 +646,7 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
                   key={e.id}
                   type="button"
                   onClick={() => setOpenCardId(e.id)}
-                  className="w-full text-left kcard bg-white border border-ink-200 rounded-lg p-3 cursor-pointer shadow-card hover:border-indigo-600/40 transition"
+                  className="w-full text-left kcard bg-surface border border-ink-200 rounded-lg p-3 cursor-pointer shadow-card hover:border-indigo-600/40 transition"
                 >
                   <div className="text-[13px] font-semibold text-ink-900 leading-snug">
                     {e.title}
@@ -721,7 +721,7 @@ function FilterChip({ label, count, open, onToggle, children }: FilterChipProps)
         className={`inline-flex items-center gap-1.5 text-[12px] font-medium border rounded-md px-2.5 py-1.5 transition ${
           count > 0 || open
             ? "text-indigo-700 bg-indigo-50 border-indigo-200"
-            : "text-ink-700 bg-white border-ink-200 hover:bg-ink-50"
+            : "text-ink-700 bg-surface border-ink-200 hover:bg-ink-50"
         }`}
       >
         {label}
@@ -733,7 +733,7 @@ function FilterChip({ label, count, open, onToggle, children }: FilterChipProps)
         <I.Chevron size={12} className="text-ink-400" />
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-1 w-56 max-h-[300px] overflow-y-auto bg-white border border-ink-200 rounded-lg shadow-modal py-1.5 anim-drawer">
+        <div className="absolute right-0 z-30 mt-1 w-56 max-h-[300px] overflow-y-auto bg-surface border border-ink-200 rounded-lg shadow-modal py-1.5 anim-drawer">
           {children}
         </div>
       )}

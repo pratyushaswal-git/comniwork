@@ -143,7 +143,7 @@ function FilterChip({
         className={`inline-flex items-center gap-1.5 text-[12px] font-medium border rounded-md px-2.5 py-1.5 transition ${
           count > 0 || open
             ? "text-indigo-700 bg-indigo-50 border-indigo-200"
-            : "text-ink-700 bg-white border-ink-200 hover:border-ink-300"
+            : "text-ink-700 bg-surface border-ink-200 hover:border-ink-300"
         }`}
       >
         {label}
@@ -155,7 +155,7 @@ function FilterChip({
         <I.Chevron size={12} className="text-ink-400" />
       </button>
       {open && (
-        <div className="absolute left-0 z-30 mt-1 w-56 max-h-[300px] overflow-y-auto bg-white border border-ink-200 rounded-lg shadow-modal py-1.5 anim-drawer">
+        <div className="absolute left-0 z-30 mt-1 w-56 max-h-[300px] overflow-y-auto bg-surface border border-ink-200 rounded-lg shadow-modal py-1.5 anim-drawer">
           {children}
         </div>
       )}
@@ -638,7 +638,7 @@ export function Board({ board, members }: BoardProps) {
   return (
     <div className="flex flex-col h-full min-h-0 bg-ink-50">
       {/* Desktop board header */}
-      <div className="hidden md:block px-6 pt-5 pb-4 border-b border-ink-200 bg-white flex-shrink-0">
+      <div className="hidden md:block px-6 pt-5 pb-4 border-b border-ink-200 bg-surface flex-shrink-0">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-1 text-xs text-ink-500">
             <Workspace name={board.workspaceName} size={16} color="#4F46E5" />
@@ -670,7 +670,7 @@ export function Board({ board, members }: BoardProps) {
               type="button"
               onClick={handleAddColumn}
               disabled={addingCol}
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-700 bg-white border border-ink-200 hover:bg-ink-50 disabled:opacity-60 rounded-md px-2.5 py-1.5"
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-700 bg-surface border border-ink-200 hover:bg-ink-50 disabled:opacity-60 rounded-md px-2.5 py-1.5"
             >
               <I.Plus size={14} /> {addingCol ? "Adding…" : "Add Column"}
             </button>
@@ -771,7 +771,7 @@ export function Board({ board, members }: BoardProps) {
       </div>
 
       {/* Mobile board header */}
-      <div className="md:hidden bg-white border-b border-ink-200 flex-shrink-0 px-4 py-3 flex items-center justify-between">
+      <div className="md:hidden bg-surface border-b border-ink-200 flex-shrink-0 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Workspace name={board.workspaceName} size={22} color="#4F46E5" />
           <div>
@@ -838,7 +838,7 @@ export function Board({ board, members }: BoardProps) {
                 type="button"
                 onClick={handleAddColumn}
                 disabled={addingCol}
-                className="w-[200px] flex-shrink-0 self-start text-left text-[12px] text-ink-500 hover:text-ink-800 hover:bg-white border border-dashed border-ink-300 rounded-xl px-3 py-3 transition flex items-center gap-1.5 disabled:opacity-60"
+                className="w-[200px] flex-shrink-0 self-start text-left text-[12px] text-ink-500 hover:text-ink-800 hover:bg-surface border border-dashed border-ink-300 rounded-xl px-3 py-3 transition flex items-center gap-1.5 disabled:opacity-60"
               >
                 <I.Plus size={14} />{" "}
                 {addingCol ? "Adding…" : "Add another column"}
@@ -852,7 +852,7 @@ export function Board({ board, members }: BoardProps) {
             duplicate-id-registration reason as the desktop block above. */}
         {isMobileView && (
         <div className="md:hidden flex-1 flex flex-col min-h-0">
-        <div className="bg-white border-b border-ink-100 px-4 py-3 flex items-center gap-3">
+        <div className="bg-surface border-b border-ink-100 px-4 py-3 flex items-center gap-3">
           <button
             onClick={goPrev}
             disabled={colIdx === 0}
@@ -963,11 +963,11 @@ export function Board({ board, members }: BoardProps) {
       {/* Mobile filter sheet */}
       {mobileFiltersOpen && (
         <div
-          className="md:hidden fixed inset-0 z-40 bg-ink-900/40"
+          className="md:hidden fixed inset-0 z-40 bg-black/40"
           onClick={() => setMobileFiltersOpen(false)}
         >
           <div
-            className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl max-h-[80vh] overflow-y-auto"
+            className="absolute bottom-0 inset-x-0 bg-surface rounded-t-2xl max-h-[80vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-ink-100">

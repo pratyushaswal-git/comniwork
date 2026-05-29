@@ -204,7 +204,7 @@ export function RecurringList({
       </div>
 
       {/* Desktop table */}
-      <div className="hidden md:block bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden mt-4">
+      <div className="hidden md:block bg-surface border border-ink-200 rounded-xl shadow-card overflow-hidden mt-4">
         <div className="grid grid-cols-[2fr_1.2fr_1fr_1fr_1.2fr_auto] gap-4 px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-ink-500 bg-ink-50 border-b border-ink-200">
           <div>Task</div>
           <div>Recurrence</div>
@@ -243,7 +243,7 @@ export function RecurringList({
                     defaultValue={r.recurringRule ?? "WEEKLY"}
                     onBlur={() => setEditingRuleId(null)}
                     onChange={(e) => void updateRule(r, e.target.value)}
-                    className="bg-white border border-ink-200 rounded px-2 py-1 text-[12px]"
+                    className="bg-surface border border-ink-200 rounded px-2 py-1 text-[12px]"
                   >
                     {RULE_KEYS.map((k) => (
                       <option key={k} value={k}>
@@ -327,7 +327,7 @@ export function RecurringList({
         {filtered.map((r) => (
           <div
             key={r.id}
-            className="bg-white border border-ink-200 rounded-xl shadow-card p-4"
+            className="bg-surface border border-ink-200 rounded-xl shadow-card p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

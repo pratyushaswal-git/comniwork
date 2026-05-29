@@ -13,7 +13,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         className="hidden lg:block absolute left-[8%] top-[18%] rotate-[-8deg] anim-fade"
         style={{ animationDelay: ".1s" }}
       >
-        <div className="bg-white/95 backdrop-blur rounded-xl shadow-modal p-3 w-[220px]">
+        <div className="bg-surface/95 backdrop-blur rounded-xl shadow-modal p-3 w-[220px]">
           <PriorityBadge priority="HIGH" />
           <div className="text-sm font-semibold text-ink-900 mt-2">
             Send weekly report
@@ -29,7 +29,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         className="hidden lg:block absolute right-[8%] top-[12%] rotate-[6deg] anim-fade"
         style={{ animationDelay: ".2s" }}
       >
-        <div className="bg-white/95 backdrop-blur rounded-xl shadow-modal p-3 w-[220px]">
+        <div className="bg-surface/95 backdrop-blur rounded-xl shadow-modal p-3 w-[220px]">
           <PriorityBadge priority="URGENT" />
           <div className="text-sm font-semibold text-ink-900 mt-2">
             Design homepage mockup
@@ -53,7 +53,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         className="hidden lg:block absolute right-[14%] bottom-[14%] rotate-[-4deg] anim-fade"
         style={{ animationDelay: ".3s" }}
       >
-        <div className="bg-white/95 backdrop-blur rounded-xl shadow-modal p-3 w-[200px]">
+        <div className="bg-surface/95 backdrop-blur rounded-xl shadow-modal p-3 w-[200px]">
           <div className="text-[10px] font-bold tracking-wider text-emerald-500">
             DONE THIS WEEK
           </div>

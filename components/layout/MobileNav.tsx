@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { signOut } from "@/app/(auth)/actions";
 import { I, type IconComponent } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { avatarColor } from "@/lib/utils";
 import type { WorkspaceLite } from "@/lib/data/workspaces";
 import type { ChromeUser } from "@/types";
@@ -75,7 +76,7 @@ export function MobileNav({
 
   return (
     <>
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-ink-200 flex items-stretch justify-around pb-5 pt-1.5 shadow-softUp">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-ink-200 flex items-stretch justify-around pb-5 pt-1.5 shadow-softUp">
         <NavTab
           icon={I.Home}
           label="Home"
@@ -110,11 +111,11 @@ export function MobileNav({
 
       {profileOpen && (
         <div
-          className="md:hidden fixed inset-0 z-40 bg-ink-900/40"
+          className="md:hidden fixed inset-0 z-40 bg-black/40"
           onClick={() => setProfileOpen(false)}
         >
           <div
-            className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl overflow-hidden"
+            className="absolute bottom-0 inset-x-0 bg-surface rounded-t-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3 px-5 pt-5 pb-4 border-b border-ink-100">
@@ -162,6 +163,10 @@ export function MobileNav({
                 <I.Calendar size={16} className="text-ink-500" /> Calendar
               </Link>
               <div className="my-1 border-t border-ink-100" />
+              <ThemeToggle
+                className="gap-3 px-5 py-3 text-[14px] text-ink-700"
+                onChange={() => setProfileOpen(false)}
+              />
               <button
                 type="button"
                 onClick={() => {

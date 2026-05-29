@@ -8,6 +8,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { useDialogs } from "@/components/ui/DialogProvider";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Workspace } from "@/components/ui/Workspace";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { apiPost } from "@/lib/api-client";
@@ -151,7 +152,7 @@ export function Sidebar({
                   key={w.id}
                   href={`/${w.slug}/boards`}
                   className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md ${
-                    isActive ? "bg-white/10" : "hover:bg-white/5"
+                    isActive ? "bg-surface/10" : "hover:bg-surface/5"
                   }`}
                 >
                   <Workspace name={w.name} size={22} color={w.color} />
@@ -174,7 +175,7 @@ export function Sidebar({
               type="button"
               onClick={handleNewWorkspace}
               disabled={creatingWs}
-              className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-indigo-300 hover:text-white hover:bg-white/5 cursor-pointer disabled:opacity-60"
+              className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-indigo-300 hover:text-white hover:bg-surface/5 cursor-pointer disabled:opacity-60"
             >
               <div className="w-[22px] h-[22px] rounded-md border border-dashed border-indigo-400/40 flex items-center justify-center">
                 <I.PlusSm />
@@ -220,7 +221,7 @@ export function Sidebar({
               } py-2 rounded-md text-sm transition ${
                 isActive
                   ? "bg-indigo-600 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]"
-                  : "text-indigo-100/85 hover:bg-white/5 hover:text-white"
+                  : "text-indigo-100/85 hover:bg-surface/5 hover:text-white"
               }`}
             >
               <item.icon size={18} />
@@ -255,7 +256,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => setAccountMenuOpen((v) => !v)}
-            className="w-full flex items-center gap-2.5 px-1 rounded-md hover:bg-white/5 transition py-1 -my-1"
+            className="w-full flex items-center gap-2.5 px-1 rounded-md hover:bg-surface/5 transition py-1 -my-1"
             aria-label="Account menu"
           >
             <Avatar member={member} size={32} />
@@ -275,7 +276,7 @@ export function Sidebar({
 
         {accountMenuOpen && (
           <div
-            className={`absolute z-40 bg-white text-ink-900 rounded-xl shadow-modal border border-ink-200 overflow-hidden anim-drawer ${
+            className={`absolute z-40 bg-surface text-ink-900 rounded-xl shadow-modal border border-ink-200 overflow-hidden anim-drawer ${
               collapsed
                 ? "left-[calc(100%+8px)] bottom-2 w-56"
                 : "left-3 right-3 bottom-[calc(100%-8px)]"
@@ -299,6 +300,7 @@ export function Sidebar({
                 settings
               </Link>
             )}
+            <ThemeToggle className="gap-2 px-3 py-2.5 text-[13px] font-medium border-b border-ink-100" />
             <button
               type="button"
               onClick={() => signOut()}

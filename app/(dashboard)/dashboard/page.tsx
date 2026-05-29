@@ -115,7 +115,7 @@ export default async function DashboardPage() {
                 </span>
               </h2>
             </div>
-            <div className="bg-white border border-rose-500/30 rounded-xl shadow-card overflow-hidden">
+            <div className="bg-surface border border-rose-500/30 rounded-xl shadow-card overflow-hidden">
               <div className="border-l-4 border-rose-500">
                 {overdue.map((c) => (
                   <TaskRow key={c.id} card={c} />
@@ -140,13 +140,13 @@ export default async function DashboardPage() {
             </Link>
           </div>
           {open.length > 0 ? (
-            <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
+            <div className="bg-surface border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
               {open.map((c) => (
                 <TaskRow key={c.id} card={c} />
               ))}
             </div>
           ) : (
-            <div className="bg-white border border-ink-200 rounded-xl shadow-card p-8 text-center text-sm text-ink-500">
+            <div className="bg-surface border border-ink-200 rounded-xl shadow-card p-8 text-center text-sm text-ink-500">
               You&apos;re all caught up — no open tasks assigned to you.
             </div>
           )}
@@ -169,7 +169,7 @@ export default async function DashboardPage() {
                 View calendar →
               </Link>
             </div>
-            <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
+            <div className="bg-surface border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
               {dueThisWeek.map((c) => (
                 <TaskRow key={c.id} card={c} />
               ))}
@@ -189,7 +189,7 @@ export default async function DashboardPage() {
               </h2>
               <span className="text-xs text-ink-400">Last 7 days</span>
             </div>
-            <div className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
+            <div className="bg-surface border border-ink-200 rounded-xl shadow-card overflow-hidden divide-y divide-ink-100">
               {recent.map((c) => (
                 <TaskRow key={c.id} card={c} />
               ))}

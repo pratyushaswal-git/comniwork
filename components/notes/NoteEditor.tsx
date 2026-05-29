@@ -152,7 +152,7 @@ function Toolbar({
   };
 
   return (
-    <div className="flex items-center gap-0.5 flex-wrap border border-ink-200 rounded-lg px-1.5 py-1 mb-3 bg-white shadow-card sticky top-0 z-10">
+    <div className="flex items-center gap-0.5 flex-wrap border border-ink-200 rounded-lg px-1.5 py-1 mb-3 bg-surface shadow-card sticky top-0 z-10">
       <TBtn
         active={editor.isActive("heading", { level: 1 })}
         onClick={() =>

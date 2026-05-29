@@ -103,12 +103,12 @@ export function ScratchpadFAB({ workspaces }: ScratchpadFABProps) {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 bg-ink-900/40 backdrop-blur-sm anim-fade"
+          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 bg-black/40 backdrop-blur-sm anim-fade"
           onClick={() => setOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="anim-modal bg-white rounded-2xl shadow-modal w-full max-w-[600px] mt-[8vh] overflow-hidden flex flex-col"
+            className="anim-modal bg-surface rounded-2xl shadow-modal w-full max-w-[600px] mt-[8vh] overflow-hidden flex flex-col"
           >
             <div className="flex items-center gap-2 px-5 pt-4 pb-3">
               <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">

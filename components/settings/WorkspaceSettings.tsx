@@ -176,7 +176,7 @@ export function WorkspaceSettings({
         </div>
 
         {/* Profile */}
-        <section className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden">
+        <section className="bg-surface border border-ink-200 rounded-xl shadow-card overflow-hidden">
           <header className="px-5 py-4 border-b border-ink-100">
             <h2 className="text-sm font-semibold text-ink-800">Profile</h2>
             <p className="text-[12px] text-ink-500 mt-0.5">
@@ -196,7 +196,7 @@ export function WorkspaceSettings({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full text-sm rounded-md border border-ink-200 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-600/40 focus:border-indigo-600/40"
+                className="w-full text-sm rounded-md border border-ink-200 bg-surface px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-600/40 focus:border-indigo-600/40"
               />
             </div>
             <div>
@@ -237,7 +237,7 @@ export function WorkspaceSettings({
         </section>
 
         {/* Members */}
-        <section className="bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden">
+        <section className="bg-surface border border-ink-200 rounded-xl shadow-card overflow-hidden">
           <header className="px-5 py-4 border-b border-ink-100 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-ink-800">Members</h2>
@@ -263,7 +263,7 @@ export function WorkspaceSettings({
                 setInviteEmail(e.target.value);
                 setInviteError(null);
               }}
-              className="flex-1 min-w-[200px] text-sm rounded-md border border-ink-200 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-600/40 focus:border-indigo-600/40"
+              className="flex-1 min-w-[200px] text-sm rounded-md border border-ink-200 bg-surface px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-600/40 focus:border-indigo-600/40"
             />
             <button
               type="submit"
@@ -362,7 +362,7 @@ export function WorkspaceSettings({
         </section>
 
         {/* Danger zone */}
-        <section className="bg-white border border-rose-500/40 rounded-xl shadow-card overflow-hidden">
+        <section className="bg-surface border border-rose-500/40 rounded-xl shadow-card overflow-hidden">
           <header className="px-5 py-4 border-b border-rose-500/20 bg-rose-500/[.04]">
             <h2 className="text-sm font-semibold text-rose-600 flex items-center gap-2">
               <I.AlertTri size={14} /> Danger zone
@@ -386,7 +386,7 @@ export function WorkspaceSettings({
               value={confirmDelete}
               onChange={(e) => setConfirmDelete(e.target.value)}
               placeholder={workspace.name}
-              className="w-full text-sm rounded-md border border-ink-200 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-500/40 focus:border-rose-500/40"
+              className="w-full text-sm rounded-md border border-ink-200 bg-surface px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-500/40 focus:border-rose-500/40"
             />
             <div className="flex justify-end">
               <button

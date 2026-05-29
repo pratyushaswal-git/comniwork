@@ -85,7 +85,7 @@ export function BoardCard({ id, name, description, href }: BoardCardProps) {
   return (
     <Link
       href={href}
-      className={`kcard relative bg-white border border-ink-200 rounded-xl p-5 shadow-card transition group ${
+      className={`kcard relative bg-surface border border-ink-200 rounded-xl p-5 shadow-card transition group ${
         busy ? "opacity-60 pointer-events-none" : ""
       }`}
     >
@@ -105,7 +105,7 @@ export function BoardCard({ id, name, description, href }: BoardCardProps) {
             <I.Dots size={14} />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-[calc(100%+4px)] z-20 w-44 bg-white border border-ink-200 rounded-lg shadow-modal overflow-hidden anim-drawer">
+            <div className="absolute right-0 top-[calc(100%+4px)] z-20 w-44 bg-surface border border-ink-200 rounded-lg shadow-modal overflow-hidden anim-drawer">
               <button
                 type="button"
                 onClick={handleRename}

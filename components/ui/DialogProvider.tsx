@@ -157,7 +157,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       {children}
       {pending && o && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-ink-900/50 backdrop-blur-sm anim-fade"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm anim-fade"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) cancel();
           }}
@@ -169,7 +169,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
             aria-labelledby="dialog-title"
             aria-describedby={o.message ? "dialog-message" : undefined}
             onKeyDown={onKeyDown}
-            className="anim-modal bg-white rounded-2xl shadow-modal w-full max-w-[420px] p-5"
+            className="anim-modal bg-surface rounded-2xl shadow-modal w-full max-w-[420px] p-5"
           >
             <h2
               id="dialog-title"

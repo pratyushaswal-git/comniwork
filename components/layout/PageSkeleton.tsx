@@ -22,7 +22,7 @@ export function PageSkeleton({ title }: { title?: string }) {
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="h-20 rounded-xl bg-white border border-ink-200"
+              className="h-20 rounded-xl bg-surface border border-ink-200"
             />
           ))}
         </div>
@@ -32,7 +32,7 @@ export function PageSkeleton({ title }: { title?: string }) {
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="h-24 rounded-xl bg-white border border-ink-200"
+              className="h-24 rounded-xl bg-surface border border-ink-200"
             />
           ))}
         </div>

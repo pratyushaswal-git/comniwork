@@ -43,7 +43,7 @@ export default function RegisterPage() {
           e.preventDefault();
           attempt();
         }}
-        className="bg-white rounded-2xl shadow-modal p-8 border border-white/10"
+        className="bg-surface rounded-2xl shadow-modal p-8 border border-white/10"
       >
         <h1 className="text-[26px] leading-tight font-bold text-ink-900 tracking-tight">
           Create your account
@@ -75,7 +75,7 @@ export default function RegisterPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Alex Rivera"
-                className="w-full bg-ink-50 focus:bg-white border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none transition"
+                className="w-full bg-ink-50 focus:bg-surface border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none transition"
               />
             </div>
           </label>
@@ -94,7 +94,7 @@ export default function RegisterPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.com"
-                className="w-full bg-ink-50 focus:bg-white border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none transition"
+                className="w-full bg-ink-50 focus:bg-surface border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none transition"
               />
             </div>
           </label>
@@ -116,7 +116,7 @@ export default function RegisterPage() {
                 value={pw}
                 onChange={(e) => setPw(e.target.value)}
                 placeholder="At least 6 characters"
-                className="w-full bg-ink-50 focus:bg-white border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg pl-9 pr-9 py-2.5 text-sm outline-none transition"
+                className="w-full bg-ink-50 focus:bg-surface border border-ink-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15 rounded-lg pl-9 pr-9 py-2.5 text-sm outline-none transition"
               />
               <button
                 type="button"

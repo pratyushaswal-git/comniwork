@@ -227,7 +227,7 @@ function ColumnShell({
           <span className="text-[13px] font-semibold text-ink-800 truncate">
             {col.name}
           </span>
-          <span className="text-[11px] font-medium text-ink-500 bg-white border border-ink-200 rounded-md px-1.5 py-[1px] flex-shrink-0">
+          <span className="text-[11px] font-medium text-ink-500 bg-surface border border-ink-200 rounded-md px-1.5 py-[1px] flex-shrink-0">
             {col.cards.length}
           </span>
         </div>
@@ -236,7 +236,7 @@ function ColumnShell({
             type="button"
             onClick={() => onAddCard(col.id)}
             disabled={adding}
-            className="p-1 text-ink-400 hover:text-ink-700 hover:bg-white/80 rounded disabled:opacity-60"
+            className="p-1 text-ink-400 hover:text-ink-700 hover:bg-surface/80 rounded disabled:opacity-60"
             aria-label="Add card"
           >
             <I.PlusSm />
@@ -244,13 +244,13 @@ function ColumnShell({
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
-            className="p-1 text-ink-400 hover:text-ink-700 hover:bg-white/80 rounded"
+            className="p-1 text-ink-400 hover:text-ink-700 hover:bg-surface/80 rounded"
             aria-label="Column options"
           >
             <I.Dots size={14} />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-[calc(100%+4px)] z-20 w-44 bg-white border border-ink-200 rounded-lg shadow-modal overflow-hidden anim-drawer">
+            <div className="absolute right-0 top-[calc(100%+4px)] z-20 w-44 bg-surface border border-ink-200 rounded-lg shadow-modal overflow-hidden anim-drawer">
               <button
                 type="button"
                 onClick={() => {
@@ -281,7 +281,7 @@ function ColumnShell({
           type="button"
           onClick={() => onAddCard(col.id)}
           disabled={adding}
-          className="w-full text-left text-[12px] text-ink-500 hover:text-indigo-600 hover:bg-white rounded-md px-2 py-1.5 transition flex items-center gap-1.5 disabled:opacity-60"
+          className="w-full text-left text-[12px] text-ink-500 hover:text-indigo-600 hover:bg-surface rounded-md px-2 py-1.5 transition flex items-center gap-1.5 disabled:opacity-60"
         >
           <I.PlusSm /> {adding ? "Adding…" : "Add a card"}
         </button>

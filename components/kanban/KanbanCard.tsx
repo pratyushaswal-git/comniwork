@@ -102,7 +102,7 @@ export function KanbanCard({ card, onOpen, preview = false }: KanbanCardProps) {
   return (
     <div
       onClick={() => !preview && onOpen(card.id)}
-      className={`kcard bg-white rounded-lg border border-ink-200 p-3 shadow-card relative ${
+      className={`kcard bg-surface rounded-lg border border-ink-200 p-3 shadow-card relative ${
         preview ? "cursor-grabbing shadow-modal" : "cursor-pointer"
       }`}
     >
@@ -142,7 +142,7 @@ export function SortableKanbanCard({
       {...sortable.listeners}
       onClick={() => onOpen(card.id)}
       data-card-id={card.id}
-      className="kcard bg-white rounded-lg border border-ink-200 p-3 shadow-card relative cursor-pointer"
+      className="kcard bg-surface rounded-lg border border-ink-200 p-3 shadow-card relative cursor-pointer"
     >
       <CardBody card={card} />
     </div>

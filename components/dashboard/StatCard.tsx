@@ -12,7 +12,7 @@ export function StatCard({ label, value, accent, tint, icon }: StatCardProps) {
   return (
     <div
       className={`rounded-xl border p-4 ${
-        tint || "bg-white border-ink-200"
+        tint || "bg-surface border-ink-200"
       } shadow-card`}
     >
       <div className="flex items-start justify-between">

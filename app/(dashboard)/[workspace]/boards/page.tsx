@@ -40,7 +40,7 @@ export default async function BoardsListPage({
         </div>
 
         {boards.length === 0 ? (
-          <div className="mt-8 bg-white border border-ink-200 rounded-xl shadow-card p-10 text-center">
+          <div className="mt-8 bg-surface border border-ink-200 rounded-xl shadow-card p-10 text-center">
             <div className="w-12 h-12 rounded-full bg-ink-100 inline-flex items-center justify-center text-ink-400 mb-3">
               <I.Board size={20} />
             </div>

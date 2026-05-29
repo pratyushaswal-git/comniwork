@@ -68,12 +68,12 @@ export function CardLinkPicker({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 bg-ink-900/40 backdrop-blur-sm anim-fade"
+      className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 bg-black/40 backdrop-blur-sm anim-fade"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="anim-modal bg-white rounded-xl shadow-modal w-full max-w-[560px] mt-[10vh] overflow-hidden"
+        className="anim-modal bg-surface rounded-xl shadow-modal w-full max-w-[560px] mt-[10vh] overflow-hidden"
       >
         <div className="flex items-center gap-2 px-4 py-3 border-b border-ink-100">
           <I.Search size={15} className="text-ink-400" />
