@@ -88,6 +88,12 @@ export function WorkspaceSettings({
     e.preventDefault();
     const email = inviteEmail.trim();
     if (!email) return;
+    // Client-side format check for instant feedback before hitting the API.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setInviteMsg(null);
+      setInviteError("Enter a valid email address.");
+      return;
+    }
     setInviting(true);
     setInviteError(null);
     setInviteMsg(null);

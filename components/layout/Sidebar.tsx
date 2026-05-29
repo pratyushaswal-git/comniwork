@@ -250,6 +250,8 @@ export function Sidebar({
 
         {accountMenuOpen && (
           <div
+            role="menu"
+            aria-label="Account menu"
             className={`absolute z-40 bg-surface text-ink-900 rounded-xl shadow-modal border border-ink-200 overflow-hidden anim-drawer ${
               collapsed
                 ? "left-[calc(100%+8px)] bottom-2 w-56"
@@ -267,6 +269,7 @@ export function Sidebar({
             {wsSlug && (
               <Link
                 href={`/${wsSlug}/settings`}
+                role="menuitem"
                 onClick={() => setAccountMenuOpen(false)}
                 className="w-full flex items-center gap-2 px-3 py-2.5 text-[13px] hover:bg-ink-50 font-medium border-b border-ink-100"
               >
@@ -274,9 +277,13 @@ export function Sidebar({
                 settings
               </Link>
             )}
-            <ThemeToggle className="gap-2 px-3 py-2.5 text-[13px] font-medium border-b border-ink-100" />
+            <ThemeToggle
+              role="menuitem"
+              className="gap-2 px-3 py-2.5 text-[13px] font-medium border-b border-ink-100"
+            />
             <button
               type="button"
+              role="menuitem"
               onClick={() => signOut()}
               className="w-full flex items-center gap-2 px-3 py-2.5 text-[13px] hover:bg-ink-50 font-medium"
             >

@@ -9,6 +9,7 @@ import {
   closestCorners,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
   type DragStartEvent,
   type SensorDescriptor,
@@ -55,8 +56,10 @@ function ConditionalDndContext({
   onDragStart,
   onDragEnd,
   onDragCancel,
+  announcements,
   children,
 }: {
+  announcements?: Announcements;
   enabled: boolean;
   sensors: SensorDescriptor<SensorOptions>[];
   onDragStart: (e: DragStartEvent) => void;
@@ -69,6 +72,7 @@ function ConditionalDndContext({
     <DndContext
       id="comniwork-board"
       sensors={sensors}
+      accessibility={announcements ? { announcements } : undefined}
       collisionDetection={closestCorners}
       // Re-measure droppables on every layout change. Without this, after a
       // drag completes (optimistic setColumns + router.refresh) dnd-kit
@@ -312,6 +316,45 @@ export function Board({ board, members }: BoardProps) {
     for (const col of columns) for (const c of col.cards) map.set(c.id, c);
     return map;
   }, [columns]);
+
+  // Fresh column/card data for the DnD screen-reader announcements below
+  // (read inside callbacks that would otherwise capture a stale closure).
+  const liveRef = useRef({ columns, cardLookup });
+  liveRef.current = { columns, cardLookup };
+
+  // Resolve a droppable/draggable id to its column name. Over-ids are either
+  // "col:<id>" (an empty column's drop area) or a card id.
+  const columnNameForOver = (rawId: string | number): string | null => {
+    const id = String(rawId);
+    const cols = liveRef.current.columns;
+    if (id.startsWith("col:")) {
+      return cols.find((c) => c.id === id.slice(4))?.name ?? null;
+    }
+    return cols.find((c) => c.cards.some((cd) => cd.id === id))?.name ?? null;
+  };
+
+  const dndAnnouncements: Announcements = {
+    onDragStart: ({ active }) => {
+      const card = liveRef.current.cardLookup.get(String(active.id));
+      return `Picked up card ${card?.title ?? ""}.`;
+    },
+    onDragOver: ({ active, over }) => {
+      if (!over) return undefined;
+      const card = liveRef.current.cardLookup.get(String(active.id));
+      const col = columnNameForOver(over.id);
+      return col ? `Card ${card?.title ?? ""} is over ${col}.` : undefined;
+    },
+    onDragEnd: ({ active, over }) => {
+      const card = liveRef.current.cardLookup.get(String(active.id));
+      if (!over) return `Card ${card?.title ?? ""} was dropped.`;
+      const col = columnNameForOver(over.id);
+      return `Card ${card?.title ?? ""} was dropped into ${col ?? "a column"}.`;
+    },
+    onDragCancel: ({ active }) => {
+      const card = liveRef.current.cardLookup.get(String(active.id));
+      return `Move cancelled. Card ${card?.title ?? ""} returned to its position.`;
+    },
+  };
 
   async function handleAddColumn() {
     if (addingCol) return;
@@ -801,6 +844,7 @@ export function Board({ board, members }: BoardProps) {
       <ConditionalDndContext
         enabled={dragEnabled}
         sensors={sensors}
+        announcements={dndAnnouncements}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         onDragCancel={() => {

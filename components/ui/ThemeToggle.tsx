@@ -32,9 +32,11 @@ const META = {
 export function ThemeToggle({
   className = "",
   onChange,
+  role,
 }: {
   className?: string;
   onChange?: () => void;
+  role?: string;
 }) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -46,6 +48,7 @@ export function ThemeToggle({
   return (
     <button
       type="button"
+      role={role}
       onClick={() => {
         const idx = ORDER.indexOf(current as (typeof ORDER)[number]);
         setTheme(ORDER[(idx + 1) % ORDER.length]);
