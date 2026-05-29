@@ -39,17 +39,45 @@ export async function signUp(
     options: { data: { name: cleanName } },
   });
   if (error) return { error: error.message };
-  if (!data.user) return { error: "Could not create your account." };
 
-  await prisma.user.upsert({
-    where: { id: data.user.id },
-    update: { name: cleanName },
-    create: { id: data.user.id, email: cleanEmail, name: cleanName },
-  });
+  // Supabase anti-enumeration: when "Confirm email" is enabled and the email
+  // is ALREADY registered, signUp succeeds with no error but returns a user
+  // whose `identities` array is empty (and no session). Treat that as the
+  // "already exists" case rather than the opaque catch-all.
+  if (data.user && (data.user.identities?.length ?? 0) === 0) {
+    return {
+      error: "An account with this email already exists — try signing in.",
+    };
+  }
+  if (!data.user) {
+    return {
+      error:
+        "Couldn't create your account. Sign-ups may be disabled — contact your admin or try again.",
+    };
+  }
+
+  // Mirror the auth user into our own profile table. If this fails the auth
+  // user still exists, so surface a clear, recoverable message instead of
+  // letting the server action throw an opaque 500.
+  try {
+    await prisma.user.upsert({
+      where: { id: data.user.id },
+      update: { name: cleanName },
+      create: { id: data.user.id, email: cleanEmail, name: cleanName },
+    });
+  } catch (e) {
+    console.error("signUp profile upsert failed", e);
+    return {
+      error:
+        "Your login was created but we couldn't finish setting up your profile. Please try signing in.",
+    };
+  }
 
   if (!data.session) {
     // Email confirmation is enabled — no session yet.
-    return { error: "Check your email to confirm your account, then sign in." };
+    return {
+      error: "Check your email to confirm your account, then sign in.",
+    };
   }
 
   redirect("/dashboard");

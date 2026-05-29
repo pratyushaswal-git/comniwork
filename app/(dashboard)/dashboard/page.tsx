@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { I } from "@/components/icons";
+import { CreateWorkspaceButton } from "@/components/layout/CreateWorkspaceButton";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { TaskRow } from "@/components/dashboard/TaskRow";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -34,6 +35,33 @@ export default async function DashboardPage() {
     getRecentlyUpdatedCardsForUser(user.id, { sinceDays: 7, limit: 6 }),
     getUserWorkspaces(user.id),
   ]);
+  const now = new Date();
+
+  // First run: a brand-new user has no workspace yet. The nav, boards, notes,
+  // etc. all hang off a workspace, so guide them to create one before anything
+  // else (the rest of the dashboard would just show empty zeros).
+  if (workspaces.length === 0) {
+    return (
+      <main className="flex-1 overflow-auto">
+        <div className="max-w-[640px] mx-auto px-5 sm:px-8 py-16">
+          <h1 className="text-[24px] sm:text-[28px] font-bold tracking-tight">
+            {greetingFor(now.getHours())}, {user.name} 👋
+          </h1>
+          <p className="text-sm text-ink-500 mt-1">
+            Welcome to Comniwork. Let&apos;s get you set up.
+          </p>
+          <EmptyState
+            className="mt-8"
+            icon={<I.Briefcase size={20} />}
+            title="Create your first workspace"
+            description="Workspaces hold your boards, cards, notes, and team. You need one before you can create boards or invite teammates — everything starts here."
+            action={<CreateWorkspaceButton>Create workspace</CreateWorkspaceButton>}
+          />
+        </div>
+      </main>
+    );
+  }
+
   const firstWorkspace = workspaces[0];
   const newTaskHref = firstWorkspace
     ? `/${firstWorkspace.slug}/boards`
@@ -48,7 +76,6 @@ export default async function DashboardPage() {
     .slice(0, 5);
   const open = cards.filter((c) => c.dueState !== "done");
 
-  const now = new Date();
   const greeting = greetingFor(now.getHours());
   const todayLabel = TODAY_FMT.format(now);
 
