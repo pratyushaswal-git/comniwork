@@ -12,6 +12,7 @@ export default function RegisterPage() {
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   // Render client-side only — keeps browser extensions (password managers)
@@ -21,11 +22,16 @@ export default function RegisterPage() {
 
   async function attempt() {
     setError(null);
+    setNotice(null);
     setPending(true);
     const res = await signUp(name, email, pw);
-    // On success the action redirects; only errors return here.
+    // On full success (confirmation disabled) the action redirects; only
+    // errors and the "check your email" notice return here.
     if (res?.error) {
       setError(res.error);
+      setPending(false);
+    } else if (res?.notice) {
+      setNotice(res.notice);
       setPending(false);
     }
   }
@@ -55,6 +61,13 @@ export default function RegisterPage() {
         {error && (
           <div className="mt-4 text-[13px] text-rose-500 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
             {error}
+          </div>
+        )}
+
+        {notice && (
+          <div className="mt-4 text-[13px] text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2 flex items-start gap-2">
+            <I.Mail size={15} className="mt-0.5 flex-shrink-0" />
+            <span>{notice}</span>
           </div>
         )}
 
@@ -130,10 +143,14 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={pending}
+            disabled={pending || !!notice}
             className="w-full mt-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold rounded-lg py-2.5 text-sm transition shadow-card"
           >
-            {pending ? "Creating account…" : "Create account"}
+            {pending
+              ? "Creating account…"
+              : notice
+                ? "Check your email"
+                : "Create account"}
           </button>
         </div>
 
