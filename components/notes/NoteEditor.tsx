@@ -12,6 +12,7 @@ import {
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, type ReactNode } from "react";
 import { I } from "@/components/icons";
+import { useDialogs } from "@/components/ui/DialogProvider";
 
 interface NoteEditorProps {
   // Tiptap JSON serialised as a string. `null` / `""` means start blank.
@@ -127,15 +128,27 @@ function Toolbar({
   editor: Editor;
   onPickCardLink?: () => void;
 }) {
-  const promptLink = () => {
+  const { prompt } = useDialogs();
+  const promptLink = async () => {
     const previous = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("Link URL", previous ?? "https://");
+    const url = await prompt({
+      title: "Add link",
+      label: "Link URL",
+      initialValue: previous ?? "https://",
+      placeholder: "https://example.com",
+      confirmLabel: "Apply",
+    });
     if (url === null) return;
-    if (url === "") {
+    if (url.trim() === "") {
       editor.chain().focus().extendMarkRange("link").unsetLink().run();
       return;
     }
-    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+    editor
+      .chain()
+      .focus()
+      .extendMarkRange("link")
+      .setLink({ href: url.trim() })
+      .run();
   };
 
   return (

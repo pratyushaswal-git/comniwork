@@ -9,9 +9,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { useDialogs } from "@/components/ui/DialogProvider";
 import { LabelPill } from "@/components/ui/LabelPill";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
 import { Toggle } from "@/components/ui/Toggle";
@@ -108,6 +110,7 @@ function dueState(iso: string | null, columnName: string): "overdue" | "today" |
 
 export function CardModal({ cardId, onClose }: CardModalProps) {
   const router = useRouter();
+  const { confirm } = useDialogs();
   const [detail, setDetail] = useState<CardDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -119,17 +122,18 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
 
   async function handleDeleteCard() {
     if (!detail || deleting) return;
-    if (
-      !window.confirm(
-        `Delete card "${detail.title}" and its checklists, comments, and attachments? This can't be undone.`,
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: "Delete card?",
+      message: `"${detail.title}" and its checklists, comments, and attachments will be permanently deleted. This can't be undone.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     setDeleting(true);
     const res = await apiDelete(`/api/cards/${cardId}`);
     if (res.error) {
       setDeleting(false);
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     onClose();
@@ -173,7 +177,7 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
       if (res.error) {
         // Revert by refetching authoritative data.
         await refetch();
-        window.alert(res.error);
+        toast.error(res.error);
         return;
       }
       // Trigger a board refresh so the Kanban stays in sync.
@@ -701,6 +705,7 @@ function LabelsEditor({
   onChange: (ids: string[]) => void;
   onWorkspaceLabelsChanged: () => Promise<CardDetail | null>;
 }) {
+  const { confirm } = useDialogs();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState(LABEL_PALETTE[0]);
@@ -725,7 +730,7 @@ function LabelsEditor({
     });
     setBusy(false);
     if (res.error || !res.data) {
-      window.alert(res.error ?? "Failed to create label.");
+      toast.error(res.error ?? "Failed to create label.");
       return;
     }
     setNewName("");
@@ -735,16 +740,17 @@ function LabelsEditor({
   }
 
   async function deleteLabel(id: string) {
-    if (
-      !window.confirm(
-        "Delete this label across the workspace? It will be removed from every card.",
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Delete label?",
+      message:
+        "This label will be removed from every card across the workspace.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await apiDelete(`/api/labels/${id}`);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     await onWorkspaceLabelsChanged();
@@ -877,7 +883,7 @@ function LabelPickerRow({
     });
     setSaving(false);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setEditing(false);
@@ -981,6 +987,7 @@ function AttachmentsEditor({
   cardId: string;
   onChanged: () => Promise<CardDetail | null>;
 }) {
+  const { confirm } = useDialogs();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -1007,16 +1014,21 @@ function AttachmentsEditor({
       }
     }
     setUploading(false);
-    if (lastError) window.alert(lastError);
+    if (lastError) toast.error(lastError);
     if (fileInputRef.current) fileInputRef.current.value = "";
     await onChanged();
   }
 
   async function remove(id: string) {
-    if (!window.confirm("Delete this attachment?")) return;
+    const ok = await confirm({
+      title: "Delete attachment?",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await apiDelete(`/api/attachments/${id}`);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     await onChanged();
@@ -1095,6 +1107,7 @@ function CommentsSection({
   cardId: string;
   onChanged: () => Promise<CardDetail | null>;
 }) {
+  const { confirm } = useDialogs();
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -1139,7 +1152,7 @@ function CommentsSection({
     const res = await apiPost("/api/comments", { cardId, content });
     setPosting(false);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setDraft("");
@@ -1147,10 +1160,15 @@ function CommentsSection({
   }
 
   async function removeComment(id: string) {
-    if (!window.confirm("Delete this comment?")) return;
+    const ok = await confirm({
+      title: "Delete comment?",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await apiDelete(`/api/comments/${id}`);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     await onChanged();
@@ -1349,7 +1367,7 @@ function ChecklistsSection({
     const res = await apiPost("/api/checklists", { cardId, title });
     setCreatingChecklist(false);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setNewChecklistTitle("");
@@ -1417,6 +1435,7 @@ function ChecklistBlock({
   checklist: ChecklistView;
   onChanged: () => Promise<CardDetail | null>;
 }) {
+  const { confirm } = useDialogs();
   const [newItemText, setNewItemText] = useState("");
 
   async function toggleItem(item: ChecklistItemView) {
@@ -1424,7 +1443,7 @@ function ChecklistBlock({
       isCompleted: !item.isCompleted,
     });
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     await onChanged();
@@ -1433,7 +1452,7 @@ function ChecklistBlock({
   async function removeItem(item: ChecklistItemView) {
     const res = await apiDelete(`/api/checklist-items/${item.id}`);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     await onChanged();
@@ -1447,7 +1466,7 @@ function ChecklistBlock({
       text,
     });
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setNewItemText("");
@@ -1455,10 +1474,16 @@ function ChecklistBlock({
   }
 
   async function removeChecklist() {
-    if (!window.confirm(`Delete checklist "${checklist.title}"?`)) return;
+    const ok = await confirm({
+      title: "Delete checklist?",
+      message: `"${checklist.title}" and all its items will be deleted.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await apiDelete(`/api/checklists/${checklist.id}`);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     await onChanged();

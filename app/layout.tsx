@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, JetBrains_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -65,6 +66,12 @@ export default function RootLayout({
     >
       <body className="antialiased text-ink-900" suppressHydrationWarning>
         {children}
+        <Toaster
+          position="bottom-right"
+          richColors
+          closeButton
+          toastOptions={{ style: { fontFamily: "var(--font-dm-sans)" } }}
+        />
       </body>
     </html>
   );

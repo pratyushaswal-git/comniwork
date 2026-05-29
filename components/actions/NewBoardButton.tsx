@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
+import { useDialogs } from "@/components/ui/DialogProvider";
 import { apiPost } from "@/lib/api-client";
 
 interface NewBoardButtonProps {
@@ -15,11 +17,19 @@ export function NewBoardButton({
   workspaceSlug,
 }: NewBoardButtonProps) {
   const router = useRouter();
+  const { prompt } = useDialogs();
   const [busy, setBusy] = useState(false);
 
   async function handle() {
     if (busy) return;
-    const name = window.prompt("Board name")?.trim();
+    const name = (
+      await prompt({
+        title: "New board",
+        label: "Board name",
+        placeholder: "e.g. Q3 Roadmap",
+        confirmLabel: "Create",
+      })
+    )?.trim();
     if (!name) return;
     setBusy(true);
     const res = await apiPost<{ id: string }>("/api/boards", {
@@ -28,7 +38,7 @@ export function NewBoardButton({
     });
     setBusy(false);
     if (res.error || !res.data) {
-      window.alert(res.error ?? "Failed to create board.");
+      toast.error(res.error ?? "Failed to create board.");
       return;
     }
     router.push(`/${workspaceSlug}/boards/${res.data.id}`);

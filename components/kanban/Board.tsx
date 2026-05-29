@@ -28,8 +28,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { Avatar, AvatarStack } from "@/components/ui/Avatar";
+import { useDialogs } from "@/components/ui/DialogProvider";
 import { Workspace } from "@/components/ui/Workspace";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
 import { PRIO } from "@/lib/mock-data";
@@ -207,6 +209,7 @@ function findColumnByCardId(
 
 export function Board({ board, members }: BoardProps) {
   const router = useRouter();
+  const { confirm, prompt } = useDialogs();
   const search = useSearchParams();
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [addingCol, setAddingCol] = useState(false);
@@ -312,26 +315,40 @@ export function Board({ board, members }: BoardProps) {
 
   async function handleAddColumn() {
     if (addingCol) return;
-    const name = window.prompt("Column name")?.trim();
+    const name = (
+      await prompt({
+        title: "New column",
+        label: "Column name",
+        placeholder: "e.g. In Review",
+        confirmLabel: "Add",
+      })
+    )?.trim();
     if (!name) return;
     setAddingCol(true);
     const res = await apiPost("/api/columns", { boardId: board.id, name });
     setAddingCol(false);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();
   }
 
   async function handleRenameBoard() {
-    const next = window.prompt("Rename board", board.name)?.trim();
+    const next = (
+      await prompt({
+        title: "Rename board",
+        label: "Board name",
+        initialValue: board.name,
+        confirmLabel: "Rename",
+      })
+    )?.trim();
     if (!next || next === board.name) return;
     setRenamingBoard(true);
     const res = await apiPatch(`/api/boards/${board.id}`, { name: next });
     setRenamingBoard(false);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();
@@ -340,11 +357,18 @@ export function Board({ board, members }: BoardProps) {
   async function handleRenameColumn(columnId: string) {
     const col = columns.find((c) => c.id === columnId);
     if (!col) return;
-    const next = window.prompt("Rename column", col.name)?.trim();
+    const next = (
+      await prompt({
+        title: "Rename column",
+        label: "Column name",
+        initialValue: col.name,
+        confirmLabel: "Rename",
+      })
+    )?.trim();
     if (!next || next === col.name) return;
     const res = await apiPatch(`/api/columns/${columnId}`, { name: next });
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();
@@ -353,15 +377,19 @@ export function Board({ board, members }: BoardProps) {
   async function handleDeleteColumn(columnId: string) {
     const col = columns.find((c) => c.id === columnId);
     if (!col) return;
-    const ok2 = window.confirm(
-      col.cards.length > 0
-        ? `Delete "${col.name}" and its ${col.cards.length} card${col.cards.length === 1 ? "" : "s"}? This can't be undone.`
-        : `Delete "${col.name}"?`,
-    );
+    const ok2 = await confirm({
+      title: "Delete column?",
+      message:
+        col.cards.length > 0
+          ? `"${col.name}" and its ${col.cards.length} card${col.cards.length === 1 ? "" : "s"} will be permanently deleted. This can't be undone.`
+          : `"${col.name}" will be deleted.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
     if (!ok2) return;
     const res = await apiDelete(`/api/columns/${columnId}`);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     // Optimistic remove
@@ -422,13 +450,20 @@ export function Board({ board, members }: BoardProps) {
 
   async function handleAddCard(columnId: string) {
     if (addingCardColId) return;
-    const title = window.prompt("Card title")?.trim();
+    const title = (
+      await prompt({
+        title: "New card",
+        label: "Card title",
+        placeholder: "What needs doing?",
+        confirmLabel: "Add",
+      })
+    )?.trim();
     if (!title) return;
     setAddingCardColId(columnId);
     const res = await apiPost("/api/cards", { columnId, title });
     setAddingCardColId(null);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();
@@ -499,7 +534,7 @@ export function Board({ board, members }: BoardProps) {
       });
       if (res.error) {
         setColumns(prevColumns);
-        window.alert(res.error);
+        toast.error(res.error);
         return;
       }
       router.refresh();
@@ -578,7 +613,7 @@ export function Board({ board, members }: BoardProps) {
     if (res.error) {
       // Revert on failure.
       setColumns(prevColumns);
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();

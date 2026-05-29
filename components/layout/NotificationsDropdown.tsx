@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { Workspace } from "@/components/ui/Workspace";
 import { apiGet, apiPatch, apiPost } from "@/lib/api-client";
@@ -102,7 +103,7 @@ export function NotificationsDropdown({
     const res = await apiPost(`/api/invites/${id}/accept`);
     setActingInviteId(null);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setInvites((curr) => curr.filter((i) => i.id !== id));
@@ -114,7 +115,7 @@ export function NotificationsDropdown({
     const res = await apiPost(`/api/invites/${id}/decline`);
     setActingInviteId(null);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setInvites((curr) => curr.filter((i) => i.id !== id));

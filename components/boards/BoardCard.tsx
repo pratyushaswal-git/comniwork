@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
+import { useDialogs } from "@/components/ui/DialogProvider";
 import { apiDelete, apiPatch } from "@/lib/api-client";
 
 interface BoardCardProps {
@@ -15,6 +17,7 @@ interface BoardCardProps {
 
 export function BoardCard({ id, name, description, href }: BoardCardProps) {
   const router = useRouter();
+  const { confirm, prompt } = useDialogs();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,13 +42,20 @@ export function BoardCard({ id, name, description, href }: BoardCardProps) {
     e.preventDefault();
     e.stopPropagation();
     setMenuOpen(false);
-    const next = window.prompt("Rename board", name)?.trim();
+    const next = (
+      await prompt({
+        title: "Rename board",
+        label: "Board name",
+        initialValue: name,
+        confirmLabel: "Rename",
+      })
+    )?.trim();
     if (!next || next === name) return;
     setBusy(true);
     const res = await apiPatch(`/api/boards/${id}`, { name: next });
     setBusy(false);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();
@@ -55,17 +65,18 @@ export function BoardCard({ id, name, description, href }: BoardCardProps) {
     e.preventDefault();
     e.stopPropagation();
     setMenuOpen(false);
-    if (
-      !window.confirm(
-        `Delete board "${name}" and every card on it? This can't be undone.`,
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: "Delete board?",
+      message: `"${name}" and every card on it will be permanently deleted. This can't be undone.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     const res = await apiDelete(`/api/boards/${id}`);
     setBusy(false);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();

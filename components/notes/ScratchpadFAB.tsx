@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { apiPost } from "@/lib/api-client";
 import type { WorkspaceLite } from "@/lib/data/workspaces";
@@ -79,7 +80,7 @@ export function ScratchpadFAB({ workspaces }: ScratchpadFABProps) {
     });
     setSaving(false);
     if (res.error || !res.data) {
-      window.alert(res.error ?? "Failed to save note.");
+      toast.error(res.error ?? "Failed to save note.");
       return;
     }
     setOpen(false);

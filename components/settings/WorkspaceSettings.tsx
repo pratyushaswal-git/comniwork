@@ -2,8 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
+import { useDialogs } from "@/components/ui/DialogProvider";
 import { Workspace } from "@/components/ui/Workspace";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
 import type { PendingInviteForWorkspace } from "@/lib/data/invites";
@@ -42,6 +44,7 @@ export function WorkspaceSettings({
   currentUserId,
 }: WorkspaceSettingsProps) {
   const router = useRouter();
+  const { confirm } = useDialogs();
   const [name, setName] = useState(workspace.name);
   const [color, setColor] = useState(workspace.color);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -107,7 +110,7 @@ export function WorkspaceSettings({
     const res = await apiDelete(`/api/invites/${inviteId}`);
     setRevokingId(null);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setPendingInvites((curr) => curr.filter((i) => i.id !== inviteId));
@@ -115,19 +118,21 @@ export function WorkspaceSettings({
   }
 
   async function handleRemove(userId: string) {
-    if (
-      !window.confirm(
-        "Remove this member from the workspace? They lose access to all boards and notes here.",
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: "Remove member?",
+      message:
+        "They lose access to all boards and notes in this workspace.",
+      confirmLabel: "Remove",
+      destructive: true,
+    });
+    if (!ok) return;
     setRemovingId(userId);
     const res = await apiDelete(
       `/api/workspaces/${workspace.id}/members/${userId}`,
     );
     setRemovingId(null);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setMembers((curr) => curr.filter((m) => m.id !== userId));
@@ -145,7 +150,7 @@ export function WorkspaceSettings({
     const res = await apiDelete(`/api/workspaces/${workspace.id}`);
     if (res.error) {
       setDeleting(false);
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.push("/dashboard");

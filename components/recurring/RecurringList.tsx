@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { AvatarStack } from "@/components/ui/Avatar";
+import { useDialogs } from "@/components/ui/DialogProvider";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
 import { apiPatch, apiPost } from "@/lib/api-client";
 import type { RecurringRow } from "@/lib/data/cards";
@@ -78,6 +80,7 @@ export function RecurringList({
   counts: Counts;
 }) {
   const router = useRouter();
+  const { confirm } = useDialogs();
   const [tab, setTab] = useState<"all" | "active" | "paused">("all");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
@@ -100,7 +103,7 @@ export function RecurringList({
     });
     setBusyId(null);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();
@@ -115,22 +118,28 @@ export function RecurringList({
     setBusyId(null);
     setEditingRuleId(null);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();
   }
 
   async function stopRecurring(row: RecurringRow) {
-    if (!window.confirm(`Stop recurrence on "${row.title}"?`)) return;
     if (busyId) return;
+    const ok = await confirm({
+      title: "Stop recurrence?",
+      message: `"${row.title}" will no longer spawn new cards.`,
+      confirmLabel: "Stop",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusyId(row.id);
     const res = await apiPatch(`/api/cards/${row.id}`, {
       isRecurring: false,
     });
     setBusyId(null);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();
@@ -146,7 +155,7 @@ export function RecurringList({
     }>("/api/recurring/run", {});
     setRunning(false);
     if (res.error || !res.data) {
-      window.alert(res.error ?? "Failed to run scheduler.");
+      toast.error(res.error ?? "Failed to run scheduler.");
       return;
     }
     const { spawned, evaluated } = res.data;

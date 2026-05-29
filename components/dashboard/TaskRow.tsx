@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -59,7 +60,7 @@ export function TaskRow({ card }: { card: CardView }) {
     } catch (err) {
       setIsDone(!wantsDone);
       const msg = err instanceof Error ? err.message : "Failed to update card.";
-      window.alert(msg);
+      toast.error(msg);
     } finally {
       setToggling(false);
     }

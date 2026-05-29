@@ -3,8 +3,10 @@
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
+import { useDialogs } from "@/components/ui/DialogProvider";
 import { Workspace } from "@/components/ui/Workspace";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
 import type { NoteRow } from "@/lib/data/notes";
@@ -54,6 +56,7 @@ export function NotesWorkspace({
   initialSelectedId,
 }: NotesWorkspaceProps) {
   const router = useRouter();
+  const { confirm } = useDialogs();
   const search = useSearchParams();
 
   const [notes, setNotes] = useState<NoteRow[]>(initialNotes);
@@ -123,7 +126,7 @@ export function NotesWorkspace({
       const res = await apiPatch<NoteRow>(`/api/notes/${selectedId}`, body);
       if (res.error || !res.data) {
         setSavingState("idle");
-        window.alert(res.error ?? "Failed to save.");
+        toast.error(res.error ?? "Failed to save.");
         return;
       }
       setSavingState("saved");
@@ -169,7 +172,7 @@ export function NotesWorkspace({
     });
     setCreating(false);
     if (res.error || !res.data) {
-      window.alert(res.error ?? "Failed to create note.");
+      toast.error(res.error ?? "Failed to create note.");
       return;
     }
     setNotes((prev) => sortNotes([res.data!, ...prev]));
@@ -183,10 +186,16 @@ export function NotesWorkspace({
 
   async function deleteSelected() {
     if (!selected) return;
-    if (!window.confirm(`Delete "${selected.title}"?`)) return;
+    const ok = await confirm({
+      title: "Delete note?",
+      message: `"${selected.title}" will be permanently deleted.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await apiDelete(`/api/notes/${selected.id}`);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     const remaining = notes.filter((n) => n.id !== selected.id);
@@ -203,7 +212,7 @@ export function NotesWorkspace({
       to,
     });
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setNotes((prev) =>
@@ -212,20 +221,20 @@ export function NotesWorkspace({
   }
 
   async function deleteFolder(name: string) {
-    if (
-      !window.confirm(
-        `Delete folder "${name}"? Its notes will move to Uncategorized.`,
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Delete folder?",
+      message: `"${name}" will be removed and its notes moved to Uncategorized.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await apiPost<{ moved: number }>("/api/notes/folders", {
       workspaceId,
       from: name,
       to: null,
     });
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     setNotes((prev) =>
@@ -560,12 +569,18 @@ function FolderPicker({
   onChange: (next: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { prompt } = useDialogs();
 
-  function chooseNew() {
-    const name = window.prompt("Folder name");
+  async function chooseNew() {
+    setOpen(false);
+    const name = await prompt({
+      title: "New folder",
+      label: "Folder name",
+      placeholder: "e.g. Specs",
+      confirmLabel: "Create",
+    });
     if (name === null) return;
     const trimmed = name.trim();
-    setOpen(false);
     onChange(trimmed === "" ? null : trimmed);
   }
 

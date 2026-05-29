@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { I } from "@/components/icons";
 import { CardModal } from "@/components/kanban/CardModal";
 import { Avatar } from "@/components/ui/Avatar";
+import { useDialogs } from "@/components/ui/DialogProvider";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
 import { apiPost } from "@/lib/api-client";
 import type {
@@ -78,6 +80,7 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
     [boardScope, boardTargets],
   );
   const router = useRouter();
+  const { prompt } = useDialogs();
   const today = useMemo(() => new Date(), []);
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [viewYear, setViewYear] = useState(today.getFullYear());
@@ -292,22 +295,26 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
 
   async function handleQuickAdd() {
     if (!activeBoardTarget) {
-      window.alert(
-        "Pick a board from the picker above to add a card. (\"All boards\" view is read-only.)",
+      toast.warning(
+        'Pick a board from the picker above to add a card. ("All boards" view is read-only.)',
       );
       return;
     }
     if (!activeBoardTarget.columnId) {
-      window.alert(
+      toast.warning(
         `Board "${activeBoardTarget.boardName}" has no columns yet. Open the board and add a column first.`,
       );
       return;
     }
-    const title = window
-      .prompt(
-        `New task on "${activeBoardTarget.boardName}" for ${MONTH_NAMES[selectedDate.getMonth()]} ${selectedDate.getDate()}`,
-      )
-      ?.trim();
+    const title = (
+      await prompt({
+        title: "New task",
+        message: `On "${activeBoardTarget.boardName}" for ${MONTH_NAMES[selectedDate.getMonth()]} ${selectedDate.getDate()}`,
+        label: "Card title",
+        placeholder: "What needs doing?",
+        confirmLabel: "Add",
+      })
+    )?.trim();
     if (!title) return;
     setCreatingFor(selectedKey);
     const due = new Date(
@@ -325,7 +332,7 @@ export function CalendarView({ cards, boardTargets }: CalendarViewProps) {
     });
     setCreatingFor(null);
     if (res.error) {
-      window.alert(res.error);
+      toast.error(res.error);
       return;
     }
     router.refresh();

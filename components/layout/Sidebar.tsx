@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { signOut } from "@/app/(auth)/actions";
 import { I } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
+import { useDialogs } from "@/components/ui/DialogProvider";
 import { Workspace } from "@/components/ui/Workspace";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { apiPost } from "@/lib/api-client";
@@ -22,6 +24,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { prompt } = useDialogs();
   const [creatingWs, setCreatingWs] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
@@ -47,13 +50,20 @@ export function Sidebar({
 
   async function handleNewWorkspace() {
     if (creatingWs) return;
-    const name = window.prompt("Workspace name")?.trim();
+    const name = (
+      await prompt({
+        title: "New workspace",
+        label: "Workspace name",
+        placeholder: "e.g. Marketing",
+        confirmLabel: "Create",
+      })
+    )?.trim();
     if (!name) return;
     setCreatingWs(true);
     const res = await apiPost<{ slug: string }>("/api/workspaces", { name });
     setCreatingWs(false);
     if (res.error || !res.data) {
-      window.alert(res.error ?? "Failed to create workspace.");
+      toast.error(res.error ?? "Failed to create workspace.");
       return;
     }
     router.push(`/${res.data.slug}/boards`);
