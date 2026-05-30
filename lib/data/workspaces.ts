@@ -140,6 +140,9 @@ export async function deleteWorkspace(id: string) {
     prisma.label.deleteMany({ where: { workspaceId: id } }),
     prisma.note.deleteMany({ where: { workspaceId: id } }),
     prisma.workspaceMember.deleteMany({ where: { workspaceId: id } }),
+    // WorkspaceInvite rows (any status) FK the workspace with no cascade —
+    // they must be removed or `workspace.delete` throws a FK violation.
+    prisma.workspaceInvite.deleteMany({ where: { workspaceId: id } }),
     prisma.workspace.delete({ where: { id } }),
   ]);
 }
