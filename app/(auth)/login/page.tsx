@@ -106,6 +106,11 @@ export default function LoginPage() {
               />
               <button
                 type="button"
+                aria-label={show ? "Hide password" : "Show password"}
+                // Prevent the focused input from blurring on press — without
+                // this, the first click on the eye (while the password field
+                // is focused) is swallowed and the toggle needs a second click.
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setShow((s) => !s)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-ink-400 hover:text-ink-700"
               >
