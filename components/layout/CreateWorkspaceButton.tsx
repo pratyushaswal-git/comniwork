@@ -10,9 +10,13 @@ import { CreateWorkspaceModal } from "@/components/layout/CreateWorkspaceModal";
 export function CreateWorkspaceButton({
   className,
   children,
+  // Fires after a workspace is created + navigation begins (e.g. to close a
+  // surrounding sheet/menu).
+  onCreated,
 }: {
   className?: string;
   children?: ReactNode;
+  onCreated?: () => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -36,6 +40,7 @@ export function CreateWorkspaceButton({
             setOpen(false);
             router.push(`/${slug}/boards`);
             router.refresh();
+            onCreated?.();
           }}
         />
       )}

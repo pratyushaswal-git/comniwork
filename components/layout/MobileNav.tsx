@@ -5,8 +5,10 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { signOut } from "@/app/(auth)/actions";
 import { I, type IconComponent } from "@/components/icons";
+import { CreateWorkspaceButton } from "@/components/layout/CreateWorkspaceButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { Workspace } from "@/components/ui/Workspace";
 import { avatarColor } from "@/lib/utils";
 import type { WorkspaceLite } from "@/lib/data/workspaces";
 import type { ChromeUser } from "@/types";
@@ -138,6 +140,41 @@ export function MobileNav({
               </button>
             </div>
             <div className="py-1.5">
+              {/* Workspace switcher — the only way to change workspace on
+                  mobile (the desktop sidebar switcher is hidden < md). */}
+              <div className="px-5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-400">
+                Workspace
+              </div>
+              <div className="max-h-[40vh] overflow-y-auto">
+                {workspaces.map((w) => {
+                  const isActive = w.slug === wsSlug;
+                  return (
+                    <Link
+                      key={w.id}
+                      href={`/${w.slug}/boards`}
+                      onClick={() => setProfileOpen(false)}
+                      className={`w-full flex items-center gap-3 px-5 py-2.5 text-[14px] ${
+                        isActive
+                          ? "bg-indigo-600/10 text-indigo-700 font-semibold"
+                          : "text-ink-700 hover:bg-ink-50"
+                      }`}
+                    >
+                      <Workspace name={w.name} size={24} color={w.color} />
+                      <span className="flex-1 truncate">{w.name}</span>
+                      {isActive && <I.Check size={16} className="text-indigo-600" />}
+                    </Link>
+                  );
+                })}
+              </div>
+              <CreateWorkspaceButton
+                className="w-full flex items-center gap-3 px-5 py-2.5 text-[14px] text-indigo-600 hover:bg-ink-50"
+                onCreated={() => setProfileOpen(false)}
+              >
+                <I.Plus size={16} /> New workspace
+              </CreateWorkspaceButton>
+
+              <div className="my-1 border-t border-ink-100" />
+
               {wsSlug && (
                 <Link
                   href={`/${wsSlug}/settings`}
