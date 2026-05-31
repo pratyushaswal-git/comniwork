@@ -16,6 +16,10 @@ export interface SendEmailInput {
   subject: string;
   html: string;
   text?: string;
+  // When set, replies in the recipient's mail client are addressed here
+  // (used by the marketing contact form so replies go straight back to
+  // the person who filled it in, not to the EMAIL_FROM mailbox).
+  replyTo?: string;
 }
 
 export interface SendEmailResult {
@@ -45,6 +49,7 @@ export async function sendEmail(
         subject: input.subject,
         html: input.html,
         text: input.text,
+        ...(input.replyTo ? { reply_to: input.replyTo } : {}),
       }),
     });
     if (!res.ok) {

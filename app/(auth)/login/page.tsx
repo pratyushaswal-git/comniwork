@@ -146,7 +146,7 @@ export default function LoginPage() {
             type="button"
             disabled={pending}
             onClick={() => attempt(DEMO_EMAIL, DEMO_PASSWORD)}
-            className="w-full bg-indigo-600/[.06] hover:bg-indigo-600/10 disabled:opacity-60 text-indigo-700 font-semibold rounded-lg py-2.5 text-sm flex items-center justify-center gap-2 transition border border-indigo-600/20"
+            className="w-full bg-indigo-600/[.06] hover:bg-indigo-600/10 disabled:opacity-60 text-indigo-700 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-200 font-semibold rounded-lg py-2.5 text-sm flex items-center justify-center gap-2 transition border border-indigo-600/20 dark:border-indigo-500/30"
           >
             <I.Sparkle size={15} /> Try the demo workspace
           </button>

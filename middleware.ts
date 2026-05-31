@@ -39,7 +39,18 @@ export async function middleware(request: NextRequest) {
   // must bypass the redirect-to-login gate.
   const isSelfAuthed =
     path === "/api/recurring/run" || path === "/api/notifications/sweep";
-  const isPublic = isAuthPage || path === "/" || isSelfAuthed;
+  // Public marketing pages + the contact form's POST endpoint. Logged-in
+  // users still see these — the header just swaps its CTA.
+  const isMarketing =
+    path === "/" ||
+    path === "/features" ||
+    path === "/pricing" ||
+    path === "/faq" ||
+    path === "/contact" ||
+    path === "/privacy" ||
+    path === "/terms" ||
+    path === "/api/contact";
+  const isPublic = isAuthPage || isMarketing || isSelfAuthed;
 
   if (!user && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));
