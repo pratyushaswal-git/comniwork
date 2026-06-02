@@ -1,0 +1,395 @@
+/* Print + on-screen layout for the Comniwork pitch deck.
+   Sized to A4 portrait. Puppeteer renders this route to PDF.
+   `preferCSSPageSize: true` honors @page; printBackground: true keeps gradients. */
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+html,
+body {
+  background: #f8fafc;
+}
+
+.pitch-root {
+  /* On screen: light grey gutter between pages so the deck feels paginated.
+     In print, @page handles sizing — gutters are invisible. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12mm;
+  padding: 12mm 0;
+}
+
+.pdf-page {
+  width: 210mm;
+  height: 297mm;
+  background: #ffffff;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  /* page-break across every section so puppeteer paginates cleanly */
+  break-after: page;
+  page-break-after: always;
+}
+.pdf-page:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff;
+  }
+  .pitch-root {
+    gap: 0;
+    padding: 0;
+  }
+  .pdf-page {
+    box-shadow: none;
+    margin: 0;
+  }
+}
+
+/* Cover gradient — mirrors the login-bg style from globals but on a light deck */
+.pitch-cover {
+  background:
+    radial-gradient(
+      900px 600px at 10% 0%,
+      rgba(79, 70, 229, 0.95),
+      transparent 60%
+    ),
+    radial-gradient(
+      700px 600px at 100% 30%,
+      rgba(139, 92, 246, 0.9),
+      transparent 60%
+    ),
+    radial-gradient(
+      900px 700px at 50% 110%,
+      rgba(16, 185, 129, 0.55),
+      transparent 60%
+    ),
+    linear-gradient(160deg, #1e1b4b 0%, #312e81 55%, #4f46e5 100%);
+  color: #ffffff;
+}
+.pitch-cover-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(
+    ellipse at center,
+    black 35%,
+    transparent 75%
+  );
+  mask-image: radial-gradient(ellipse at center, black 35%, transparent 75%);
+}
+
+.pitch-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #4f46e5;
+}
+.pitch-eyebrow-light {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.pitch-h1 {
+  font-size: 44px;
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+.pitch-h2 {
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+.pitch-h3 {
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #0f172a;
+}
+.pitch-lede {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #475569;
+}
+.pitch-body {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #475569;
+}
+.pitch-mono {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 11px;
+  color: #64748b;
+}
+
+/* Page chrome — header strip and footer pagination on every interior page */
+.pitch-chrome-top {
+  position: absolute;
+  top: 12mm;
+  left: 18mm;
+  right: 18mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.pitch-chrome-bottom {
+  position: absolute;
+  bottom: 12mm;
+  left: 18mm;
+  right: 18mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #94a3b8;
+}
+.pitch-chrome-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #4f46e5;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.pitch-chrome-brand .mark {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+  display: inline-block;
+}
+
+.pitch-content {
+  position: absolute;
+  inset: 26mm 18mm 22mm 18mm;
+}
+
+/* Feature page screenshot framing */
+.pitch-shot {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.08),
+    0 2px 6px rgba(15, 23, 42, 0.04);
+  background: #f8fafc;
+  display: block;
+}
+
+.pitch-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #ffffff;
+}
+.pitch-card-tinted {
+  background: linear-gradient(180deg, #eef2ff 0%, #ffffff 100%);
+  border-color: #e0e7ff;
+}
+
+.pitch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: rgba(79, 70, 229, 0.08);
+  color: #4338ca;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  text-transform: uppercase;
+}
+
+/* The mobile phone frame on the mobile page */
+.pitch-phone {
+  border-radius: 26px;
+  border: 6px solid #0f172a;
+  overflow: hidden;
+  background: #0f172a;
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.22);
+}
+.pitch-phone img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Contact card grid */
+.pitch-contact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pitch-contact-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #ffffff;
+}
+.pitch-contact-row .label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.pitch-contact-row .value {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  word-break: break-all;
+}
+.pitch-contact-row .icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(79, 70, 229, 0.1);
+  color: #4f46e5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Color chips for "Tech stack" page */
+.pitch-stack-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.pitch-stack-chip {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px 12px;
+  text-align: center;
+  background: #ffffff;
+}
+.pitch-stack-chip .name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.pitch-stack-chip .role {
+  font-size: 10px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* Reason / use case cards */
+.pitch-reasons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.pitch-reason {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 18px;
+  background: #ffffff;
+}
+.pitch-reason .num {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 11px;
+  color: #4f46e5;
+  font-weight: 700;
+}
+.pitch-reason .title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 6px;
+}
+.pitch-reason .body {
+  font-size: 12px;
+  color: #475569;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+/* "Inside" feature ticks on page 2 */
+.pitch-tick {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.pitch-tick .bullet {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.pitch-tick .title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.pitch-tick .body {
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.pitch-feature-bullets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 18px;
+  margin-top: 14px;
+}
+.pitch-feature-bullets li {
+  font-size: 12px;
+  color: #334155;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.5;
+}
+.pitch-feature-bullets .dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: #4f46e5;
+  flex-shrink: 0;
+}
+
+/* "Why" page priority strip */
+.pitch-pri {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.pitch-pri-chip {
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+}

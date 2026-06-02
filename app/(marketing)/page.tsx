@@ -171,7 +171,12 @@ export default function Home() {
       </section>
 
       <div className="pb-20 sm:pb-24">
-        <CTABanner secondary={{ label: "Try the demo", href: "/login" }} />
+        <CTABanner
+          secondary={{
+            label: "Download pitch deck",
+            href: "/downloads/comniwork-pitch.pdf",
+          }}
+        />
       </div>
     </>
   );

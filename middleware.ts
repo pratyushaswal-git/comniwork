@@ -49,6 +49,7 @@ export async function middleware(request: NextRequest) {
     path === "/contact" ||
     path === "/privacy" ||
     path === "/terms" ||
+    path === "/pitch-deck" ||
     path === "/api/contact";
   const isPublic = isAuthPage || isMarketing || isSelfAuthed;
 
@@ -67,6 +68,6 @@ export const config = {
     // Run on everything except Next.js internals, static assets, and
     // public metadata files (manifest/robots/sitemap) that crawlers and
     // the PWA installer fetch without a session.
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|pdf)$).*)",
   ],
 };
