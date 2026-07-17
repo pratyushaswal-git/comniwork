@@ -43,6 +43,7 @@ import {
   type CardView,
   type UserLite,
 } from "@/lib/data/view-models";
+import { BoardArchiveDrawer } from "./BoardArchiveDrawer";
 import { CardModal } from "./CardModal";
 import { KanbanCard, SortableKanbanCard } from "./KanbanCard";
 import { KanbanColumn } from "./KanbanColumn";
@@ -219,6 +220,7 @@ export function Board({ board, members }: BoardProps) {
   const [addingCol, setAddingCol] = useState(false);
   const [addingCardColId, setAddingCardColId] = useState<string | null>(null);
   const [renamingBoard, setRenamingBoard] = useState(false);
+  const [archiveDrawerOpen, setArchiveDrawerOpen] = useState(false);
 
   // Filters
   const [assigneeFilter, setAssigneeFilter] = useState<Set<string>>(new Set());
@@ -397,6 +399,36 @@ export function Board({ board, members }: BoardProps) {
     router.refresh();
   }
 
+  async function handleAutoArchiveSetting() {
+    const next = (
+      await prompt({
+        title: "Auto-archive Done cards",
+        label: "Archive Done cards after how many days? (0 = off)",
+        initialValue: String(board.autoArchiveDoneDays),
+        confirmLabel: "Save",
+      })
+    )?.trim();
+    if (!next) return;
+    const n = Number(next);
+    if (!Number.isInteger(n) || n < 0 || n > 365) {
+      toast.error("Enter a whole number of days between 0 and 365.");
+      return;
+    }
+    const res = await apiPatch(`/api/boards/${board.id}`, {
+      autoArchiveDoneDays: n,
+    });
+    if (res.error) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(
+      n === 0
+        ? "Auto-archive disabled for this board."
+        : `Done cards will auto-archive after ${n} day${n === 1 ? "" : "s"}.`,
+    );
+    router.refresh();
+  }
+
   async function handleRenameColumn(columnId: string) {
     const col = columns.find((c) => c.id === columnId);
     if (!col) return;
@@ -437,6 +469,30 @@ export function Board({ board, members }: BoardProps) {
     }
     // Optimistic remove
     setColumns((curr) => curr.filter((c) => c.id !== columnId));
+    router.refresh();
+  }
+
+  async function handleArchiveAll(columnId: string) {
+    const col = columns.find((c) => c.id === columnId);
+    if (!col || col.cards.length === 0) return;
+    const count = col.cards.length;
+    const ok2 = await confirm({
+      title: `Archive ${count} card${count === 1 ? "" : "s"}?`,
+      message: `Every card in "${col.name}" will be moved to the board archive. You can restore them at any time.`,
+      confirmLabel: "Archive",
+    });
+    if (!ok2) return;
+    const res = await apiPost<{ archived: number }>(
+      `/api/columns/${columnId}/archive-cards`,
+    );
+    if (res.error) {
+      toast.error(res.error);
+      return;
+    }
+    setColumns((curr) =>
+      curr.map((c) => (c.id === columnId ? { ...c, cards: [] } : c)),
+    );
+    toast.success(`Archived ${res.data?.archived ?? count} cards.`);
     router.refresh();
   }
 
@@ -704,11 +760,27 @@ export function Board({ board, members }: BoardProps) {
             >
               <I.Pencil size={15} />
             </button>
+            <button
+              type="button"
+              onClick={handleAutoArchiveSetting}
+              aria-label="Auto-archive settings"
+              title="Auto-archive Done cards"
+              className="p-1 text-ink-400 hover:text-ink-700 rounded"
+            >
+              <I.Settings size={15} />
+            </button>
             <span className="text-[11px] text-ink-500 font-medium bg-ink-100 rounded px-1.5 py-0.5 ml-1">
               {totalCards} cards
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setArchiveDrawerOpen(true)}
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-700 bg-surface border border-ink-200 hover:bg-ink-50 rounded-md px-2.5 py-1.5"
+            >
+              <I.Archive size={14} /> Archive
+            </button>
             <button
               type="button"
               onClick={handleAddColumn}
@@ -826,19 +898,29 @@ export function Board({ board, members }: BoardProps) {
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setMobileFiltersOpen(true)}
-          className="p-2 rounded-md text-ink-600 hover:bg-ink-100 relative"
-          aria-label="Filters"
-        >
-          <I.Filter size={16} />
-          {activeFilterCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[14px] h-[14px] text-[9px] font-bold text-white bg-indigo-600 rounded-full px-1">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setArchiveDrawerOpen(true)}
+            className="p-2 rounded-md text-ink-600 hover:bg-ink-100"
+            aria-label="Archive"
+          >
+            <I.Archive size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen(true)}
+            className="p-2 rounded-md text-ink-600 hover:bg-ink-100 relative"
+            aria-label="Filters"
+          >
+            <I.Filter size={16} />
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[14px] h-[14px] text-[9px] font-bold text-white bg-indigo-600 rounded-full px-1">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
       <ConditionalDndContext
@@ -874,6 +956,7 @@ export function Board({ board, members }: BoardProps) {
                   onAddCard={handleAddCard}
                   onRenameColumn={handleRenameColumn}
                   onDeleteColumn={handleDeleteColumn}
+                  onArchiveAll={handleArchiveAll}
                   adding={addingCardColId === col.id}
                   interactive={dragEnabled}
                 />
@@ -1002,6 +1085,14 @@ export function Board({ board, members }: BoardProps) {
 
       {openCardId && (
         <CardModal cardId={openCardId} onClose={() => setOpenCardId(null)} />
+      )}
+
+      {archiveDrawerOpen && (
+        <BoardArchiveDrawer
+          boardId={board.id}
+          onClose={() => setArchiveDrawerOpen(false)}
+          onRestored={() => router.refresh()}
+        />
       )}
 
       {/* Mobile filter sheet */}

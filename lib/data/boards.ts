@@ -20,6 +20,7 @@ export interface BoardWithData {
   id: string;
   name: string;
   description: string | null;
+  autoArchiveDoneDays: number;
   workspaceId: string;
   workspaceName: string;
   workspaceSlug: string;
@@ -66,6 +67,7 @@ export async function getBoardWithData(
         orderBy: { position: "asc" },
         include: {
           cards: {
+            where: { archivedAt: null },
             include: CARD_INCLUDE,
             orderBy: { position: "asc" },
           },
@@ -79,6 +81,7 @@ export async function getBoardWithData(
     id: board.id,
     name: board.name,
     description: board.description,
+    autoArchiveDoneDays: board.autoArchiveDoneDays,
     workspaceId: board.workspace.id,
     workspaceName: board.workspace.name,
     workspaceSlug: board.workspace.slug,
@@ -119,6 +122,7 @@ export async function getBoardCardCatalog(
         select: {
           name: true,
           cards: {
+            where: { archivedAt: null },
             orderBy: { position: "asc" },
             select: { id: true, title: true },
           },
@@ -169,7 +173,11 @@ export async function createBoard(opts: {
 
 export async function updateBoard(
   id: string,
-  opts: { name?: string; description?: string | null },
+  opts: {
+    name?: string;
+    description?: string | null;
+    autoArchiveDoneDays?: number;
+  },
 ) {
   return prisma.board.update({ where: { id }, data: opts });
 }

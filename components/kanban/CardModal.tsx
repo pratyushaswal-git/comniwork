@@ -28,6 +28,7 @@ import type {
   ChecklistView,
   CommentView,
 } from "@/lib/data/cards";
+import { RECURRING_LABELS, RECURRING_RULES } from "@/lib/recurring-rules";
 import type { LabelView } from "@/lib/data/view-models";
 import type { Priority } from "@/types";
 
@@ -48,22 +49,6 @@ interface CardModalProps {
 }
 
 const PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
-const RECURRING_RULES = [
-  "DAILY",
-  "EVERY_MONDAY",
-  "WEEKLY",
-  "BIWEEKLY",
-  "MONTHLY",
-  "FIRST_OF_MONTH",
-] as const;
-const RECURRING_LABELS: Record<string, string> = {
-  DAILY: "Daily",
-  EVERY_MONDAY: "Every Monday",
-  WEEKLY: "Weekly",
-  BIWEEKLY: "Bi-weekly",
-  MONTHLY: "Monthly",
-  FIRST_OF_MONTH: "1st of every month",
-};
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -120,6 +105,45 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+
+  async function handleArchive() {
+    if (archiving) return;
+    setArchiving(true);
+    const res = await apiPost(`/api/cards/${cardId}/archive`);
+    setArchiving(false);
+    if (res.error) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success("Card archived.", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          void apiDelete(`/api/cards/${cardId}/archive`).then((r) => {
+            if (r.error) toast.error(r.error);
+            router.refresh();
+          });
+        },
+      },
+    });
+    onClose();
+    router.refresh();
+  }
+
+  async function handleRestore() {
+    if (archiving) return;
+    setArchiving(true);
+    const res = await apiDelete(`/api/cards/${cardId}/archive`);
+    setArchiving(false);
+    if (res.error) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success("Card restored.");
+    await refetch();
+    router.refresh();
+  }
 
   async function handleDeleteCard() {
     if (!detail || deleting) return;
@@ -285,6 +309,29 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
             )}
           </div>
           <div className="flex items-center gap-1 -mt-1 -mr-2">
+            {detail.archivedAt ? (
+              <button
+                type="button"
+                onClick={handleRestore}
+                disabled={archiving}
+                title="Restore card"
+                aria-label="Restore card"
+                className="p-1.5 rounded-md text-ink-500 hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-60"
+              >
+                <I.RotateCcw size={16} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleArchive}
+                disabled={archiving}
+                title="Archive card"
+                aria-label="Archive card"
+                className="p-1.5 rounded-md text-ink-500 hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-60"
+              >
+                <I.Archive size={16} />
+              </button>
+            )}
             <button
               type="button"
               onClick={handleDeleteCard}
@@ -304,6 +351,22 @@ export function CardModal({ cardId, onClose }: CardModalProps) {
             </button>
           </div>
         </div>
+
+        {detail.archivedAt && (
+          <div className="mx-5 sm:mx-7 mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1.5">
+              <I.Archive size={14} /> This card is archived.
+            </span>
+            <button
+              type="button"
+              onClick={handleRestore}
+              disabled={archiving}
+              className="font-semibold text-indigo-600 hover:underline disabled:opacity-60"
+            >
+              Restore
+            </button>
+          </div>
+        )}
 
         <div className="px-5 sm:px-7 pb-2">
           <input

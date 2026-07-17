@@ -84,6 +84,9 @@ model Board {
   description String?
   workspaceId String
   position    Int
+  // Auto-archive cards that have sat in a "Done" column for this many days.
+  // 0 disables it for this board.
+  autoArchiveDoneDays Int @default(14)
   createdAt   DateTime  @default(now())
   workspace   Workspace @relation(fields: [workspaceId], references: [id])
   columns     Column[]
@@ -110,12 +113,19 @@ model Card {
   position        Int
   priority        Priority       @default(MEDIUM)
   dueDate         DateTime?
+  // Soft-delete / archive. Non-null = archived: hidden from the board,
+  // calendar, dashboard and due-date sweeps, but fully restorable.
+  archivedAt      DateTime?
   isRecurring     Boolean        @default(false)
   recurringRule   String? // DAILY | EVERY_MONDAY | WEEKLY | BIWEEKLY | MONTHLY | FIRST_OF_MONTH
   recurringPaused Boolean        @default(false)
   // For recurring template cards: the last time the scheduler spawned a
   // fresh copy. Used to make `/api/recurring/run` idempotent within a day.
   lastRecurredAt  DateTime?
+  // Groups every card the scheduler has produced for one recurring task.
+  // The single card in the series with isRecurring=true is the "carrier" —
+  // the current live instance. See lib/data/recurring.ts.
+  recurringSeriesId String?
   columnId        String
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
@@ -129,6 +139,8 @@ model Card {
 
   @@index([columnId])
   @@index([dueDate])
+  @@index([columnId, archivedAt])
+  @@index([recurringSeriesId])
 }
 
 enum Priority {

@@ -8,6 +8,12 @@ import { DueDate } from "@/components/ui/DueDate";
 import { LabelPill } from "@/components/ui/LabelPill";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
 import type { CardView } from "@/lib/data/view-models";
+import { RECURRING_LABELS, type RecurringRule } from "@/lib/recurring-rules";
+
+function recurringLabel(rule: string | null): string {
+  if (!rule) return "Recurring";
+  return RECURRING_LABELS[rule as RecurringRule] ?? rule;
+}
 
 interface KanbanCardProps {
   card: CardView;
@@ -23,10 +29,14 @@ function CardBody({ card }: { card: CardView }) {
     <>
       {card.isRecurring && (
         <span
-          className="absolute top-2 right-2 inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 border border-indigo-100 rounded px-1.5 py-[2px]"
-          title={card.recurringRule ?? "Recurring template"}
+          className={
+            card.recurringPaused
+              ? "absolute top-2 right-2 inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-ink-500 bg-ink-100 border border-ink-200 rounded px-1.5 py-[2px]"
+              : "absolute top-2 right-2 inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 border border-indigo-100 rounded px-1.5 py-[2px]"
+          }
+          title={recurringLabel(card.recurringRule)}
         >
-          <I.Repeat size={9} /> Template
+          <I.Repeat size={9} /> {card.recurringPaused ? "Paused" : "Recurring"}
         </span>
       )}
 

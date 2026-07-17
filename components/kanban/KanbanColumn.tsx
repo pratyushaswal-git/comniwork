@@ -19,6 +19,7 @@ interface KanbanColumnProps {
   onAddCard: (columnId: string) => void;
   onRenameColumn: (columnId: string) => void;
   onDeleteColumn: (columnId: string) => void;
+  onArchiveAll: (columnId: string) => void;
   adding: boolean;
   // When true, wires up dnd-kit (sortable cards + droppable column +
   // sortable column for column reordering). Off during SSR / first paint
@@ -32,6 +33,7 @@ export function KanbanColumn({
   onAddCard,
   onRenameColumn,
   onDeleteColumn,
+  onArchiveAll,
   adding,
   interactive,
 }: KanbanColumnProps) {
@@ -42,6 +44,7 @@ export function KanbanColumn({
       onAddCard={onAddCard}
       onRenameColumn={onRenameColumn}
       onDeleteColumn={onDeleteColumn}
+      onArchiveAll={onArchiveAll}
       adding={adding}
     />
   ) : (
@@ -51,6 +54,7 @@ export function KanbanColumn({
       onAddCard={onAddCard}
       onRenameColumn={onRenameColumn}
       onDeleteColumn={onDeleteColumn}
+      onArchiveAll={onArchiveAll}
       adding={adding}
     />
   );
@@ -62,6 +66,7 @@ interface InnerProps {
   onAddCard: (columnId: string) => void;
   onRenameColumn: (columnId: string) => void;
   onDeleteColumn: (columnId: string) => void;
+  onArchiveAll: (columnId: string) => void;
   adding: boolean;
 }
 
@@ -71,6 +76,7 @@ function StaticKanbanColumnInner({
   onAddCard,
   onRenameColumn,
   onDeleteColumn,
+  onArchiveAll,
   adding,
 }: InnerProps) {
   return (
@@ -80,6 +86,7 @@ function StaticKanbanColumnInner({
       onAddCard={onAddCard}
       onRenameColumn={onRenameColumn}
       onDeleteColumn={onDeleteColumn}
+      onArchiveAll={onArchiveAll}
       adding={adding}
     >
       {col.cards.map((c) => (
@@ -95,6 +102,7 @@ function SortableKanbanColumnInner({
   onAddCard,
   onRenameColumn,
   onDeleteColumn,
+  onArchiveAll,
   adding,
 }: InnerProps) {
   // The column is itself a sortable item (for column reorder). Its sortable
@@ -133,6 +141,7 @@ function SortableKanbanColumnInner({
       onAddCard={onAddCard}
       onRenameColumn={onRenameColumn}
       onDeleteColumn={onDeleteColumn}
+      onArchiveAll={onArchiveAll}
       adding={adding}
       dropRef={(node) => {
         sortable.setNodeRef(node);
@@ -168,6 +177,7 @@ function ColumnShell({
   onAddCard,
   onRenameColumn,
   onDeleteColumn,
+  onArchiveAll,
   adding,
   dropRef,
   style,
@@ -179,6 +189,7 @@ function ColumnShell({
   onAddCard: (columnId: string) => void;
   onRenameColumn: (columnId: string) => void;
   onDeleteColumn: (columnId: string) => void;
+  onArchiveAll: (columnId: string) => void;
   adding: boolean;
   dropRef?: (node: HTMLElement | null) => void;
   style?: React.CSSProperties;
@@ -261,6 +272,18 @@ function ColumnShell({
               >
                 <I.Pencil size={13} /> Rename column
               </button>
+              {col.cards.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onArchiveAll(col.id);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] text-ink-700 hover:bg-ink-50 text-left"
+                >
+                  <I.Archive size={13} /> Archive all cards
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

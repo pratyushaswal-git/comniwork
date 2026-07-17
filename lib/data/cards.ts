@@ -17,6 +17,7 @@ export interface RecurringRow {
   recurringPaused: boolean;
   lastRecurredAt: string | null; // ISO
   createdAt: string; // ISO
+  archivedAt: string | null; // ISO — set while awaiting the next spawn
   columnId: string;
   columnName: string;
   boardId: string;
@@ -28,6 +29,10 @@ export interface RecurringRow {
 export async function getRecurringCardsByWorkspace(
   workspaceId: string,
 ): Promise<RecurringRow[]> {
+  // Not filtered by archivedAt: the carrier can be briefly archived while
+  // awaiting its next spawn (archived by the sweep, respawned by the
+  // recurring scheduler) — the management view should still show it during
+  // that window rather than have the series vanish from the list.
   const rows = await prisma.card.findMany({
     where: {
       isRecurring: true,
@@ -59,6 +64,7 @@ export async function getRecurringCardsByWorkspace(
     recurringPaused: c.recurringPaused,
     lastRecurredAt: c.lastRecurredAt ? c.lastRecurredAt.toISOString() : null,
     createdAt: c.createdAt.toISOString(),
+    archivedAt: c.archivedAt ? c.archivedAt.toISOString() : null,
     columnId: c.columnId,
     columnName: c.column.name,
     boardId: c.column.board.id,
@@ -90,6 +96,7 @@ export async function getCardsWithDueDateByWorkspace(
   const rows = await prisma.card.findMany({
     where: {
       dueDate: { not: null },
+      archivedAt: null,
       column: { board: { workspaceId } },
     },
     include: {
@@ -214,6 +221,7 @@ export async function getRecentlyUpdatedCardsForUser(
   const cards = await prisma.card.findMany({
     where: {
       updatedAt: { gte: since },
+      archivedAt: null,
       column: { board: { workspace: { members: { some: { userId } } } } },
     },
     include: CARD_INCLUDE,
@@ -228,7 +236,7 @@ export async function getCardsAssignedToUser(
   userId: string,
 ): Promise<CardView[]> {
   const cards = await prisma.card.findMany({
-    where: { assignees: { some: { userId } } },
+    where: { assignees: { some: { userId } }, archivedAt: null },
     include: CARD_INCLUDE,
     orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
   });
@@ -306,9 +314,12 @@ export interface CardUpdate {
   position?: number;
   priority?: Priority;
   dueDate?: Date | null;
+  archivedAt?: Date | null;
   isRecurring?: boolean;
   recurringRule?: string | null;
   recurringPaused?: boolean;
+  recurringSeriesId?: string | null;
+  lastRecurredAt?: Date | null;
 }
 
 export async function updateCard(id: string, opts: CardUpdate) {
@@ -398,6 +409,7 @@ export interface CardDetail {
   workspaceSlug: string;
   priority: Priority;
   dueDate: string | null; // ISO
+  archivedAt: string | null; // ISO
   isRecurring: boolean;
   recurringRule: string | null;
   recurringPaused: boolean;
@@ -489,6 +501,7 @@ export async function getCardDetail(
     workspaceSlug: card.column.board.workspace.slug,
     priority: card.priority as Priority,
     dueDate: card.dueDate ? card.dueDate.toISOString() : null,
+    archivedAt: card.archivedAt ? card.archivedAt.toISOString() : null,
     isRecurring: card.isRecurring,
     recurringRule: card.recurringRule,
     recurringPaused: card.recurringPaused,
@@ -559,6 +572,90 @@ export async function reorderCards(columns: ReorderColumnInput[]) {
   );
   if (updates.length === 0) return;
   await prisma.$transaction(updates);
+}
+
+// ——— Archive ———
+
+// Archive a single card. Idempotent — archiving an already-archived card
+// just rewrites the same timestamp.
+export async function archiveCard(id: string, now: Date = new Date()) {
+  return prisma.card.update({ where: { id }, data: { archivedAt: now } });
+}
+
+// Restore an archived card back onto its board, appended to the end of
+// its column so it never collides with an existing position.
+export async function restoreCard(id: string) {
+  const card = await prisma.card.findUnique({
+    where: { id },
+    select: { columnId: true },
+  });
+  if (!card) return null;
+  const last = await prisma.card.findFirst({
+    where: { columnId: card.columnId },
+    orderBy: { position: "desc" },
+    select: { position: true },
+  });
+  return prisma.card.update({
+    where: { id },
+    data: { archivedAt: null, position: (last?.position ?? -1) + 1 },
+  });
+}
+
+export interface ArchivedCardRow {
+  id: string;
+  title: string;
+  priority: Priority;
+  columnName: string;
+  archivedAt: string; // ISO
+  assignees: UserLite[];
+}
+
+// Archived cards for one board, newest-archived first. Scoped to the
+// board's workspace membership, same guard as getBoardWithData.
+export async function getArchivedCardsForBoard(
+  boardId: string,
+  userId: string,
+): Promise<ArchivedCardRow[]> {
+  const rows = await prisma.card.findMany({
+    where: {
+      archivedAt: { not: null },
+      column: {
+        boardId,
+        board: { workspace: { members: { some: { userId } } } },
+      },
+    },
+    orderBy: { archivedAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      title: true,
+      priority: true,
+      archivedAt: true,
+      column: { select: { name: true } },
+      assignees: { select: { user: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    priority: r.priority as Priority,
+    columnName: r.column.name,
+    archivedAt: r.archivedAt!.toISOString(),
+    assignees: r.assignees.map((a) => toUserLite(a.user)),
+  }));
+}
+
+// Archive every live card in a column in one shot. Returns how many were
+// archived (0 if the column was already empty of live cards).
+export async function archiveAllInColumn(
+  columnId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const res = await prisma.card.updateMany({
+    where: { columnId, archivedAt: null },
+    data: { archivedAt: now },
+  });
+  return res.count;
 }
 
 // Manual cascade — Comniwork's schema doesn't (yet) declare onDelete: Cascade,

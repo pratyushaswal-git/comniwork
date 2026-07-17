@@ -356,6 +356,19 @@ const LogOut = (p: IconProps) => (
     <path d="M21 12H9" />
   </Ic>
 );
+const Archive = (p: IconProps) => (
+  <Ic {...p}>
+    <rect x="3" y="4" width="18" height="5" rx="1" />
+    <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" />
+    <path d="M10 13h4" />
+  </Ic>
+);
+const RotateCcw = (p: IconProps) => (
+  <Ic {...p}>
+    <path d="M3 12a9 9 0 1 0 3-6.7" />
+    <path d="M3 4v5h5" />
+  </Ic>
+);
 
 export const I = {
   Home,
@@ -413,6 +426,8 @@ export const I = {
   Mail,
   Lock,
   LogOut,
+  Archive,
+  RotateCcw,
 };
 
 export type IconComponent = (p: IconProps) => ReactNode;

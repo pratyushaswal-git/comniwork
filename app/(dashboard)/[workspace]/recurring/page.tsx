@@ -40,8 +40,8 @@ export default async function RecurringPage({
               </span>
             </h1>
             <p className="text-sm text-ink-500 mt-1">
-              Tasks that auto-generate a fresh copy into the board&apos;s
-              &ldquo;To Do&rdquo; column on their schedule.
+              Each task keeps exactly one live copy on its board. Once that
+              copy is archived, the next one appears on schedule.
             </p>
           </div>
           <div className="text-[11px] text-ink-500 flex items-center gap-1.5">

@@ -10,20 +10,30 @@ import { useDialogs } from "@/components/ui/DialogProvider";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
 import { apiPatch, apiPost } from "@/lib/api-client";
 import type { RecurringRow } from "@/lib/data/cards";
+import {
+  RECURRING_LABELS,
+  RECURRING_RULES,
+  type RecurringRule,
+} from "@/lib/recurring-rules";
 
-const RULE_LABELS: Record<string, { name: string; color: string }> = {
-  DAILY: { name: "Daily", color: "#4F46E5" },
-  EVERY_MONDAY: { name: "Every Monday", color: "#3B82F6" },
-  WEEKLY: { name: "Weekly", color: "#0EA5E9" },
-  BIWEEKLY: { name: "Bi-weekly", color: "#10B981" },
-  MONTHLY: { name: "Monthly", color: "#F59E0B" },
-  FIRST_OF_MONTH: { name: "1st of month", color: "#8B5CF6" },
+// Accent colors per rule — the friendly names themselves come from the
+// shared lib/recurring-rules.ts (single source of truth; previously
+// duplicated here with a diverging "1st of month" label).
+const RULE_COLORS: Record<RecurringRule, string> = {
+  DAILY: "#4F46E5",
+  EVERY_MONDAY: "#3B82F6",
+  WEEKLY: "#0EA5E9",
+  BIWEEKLY: "#10B981",
+  MONTHLY: "#F59E0B",
+  FIRST_OF_MONTH: "#8B5CF6",
 };
-const RULE_KEYS = Object.keys(RULE_LABELS);
 
 function RuleBadge({ rule }: { rule: string | null }) {
-  const known = rule ? RULE_LABELS[rule] : undefined;
-  const meta = known ?? { name: rule ?? "—", color: "#64748B" };
+  const known = rule ? RECURRING_LABELS[rule as RecurringRule] : undefined;
+  const color = rule ? RULE_COLORS[rule as RecurringRule] : undefined;
+  const meta = known
+    ? { name: known, color: color ?? "#64748B" }
+    : { name: rule ?? "—", color: "#64748B" };
   return (
     <span
       style={{ background: meta.color + "14", color: meta.color }}
@@ -136,6 +146,7 @@ export function RecurringList({
     setBusyId(row.id);
     const res = await apiPatch(`/api/cards/${row.id}`, {
       isRecurring: false,
+      recurringRule: null,
     });
     setBusyId(null);
     if (res.error) {
@@ -152,18 +163,25 @@ export function RecurringList({
     const res = await apiPost<{
       spawned: number;
       evaluated: number;
+      skippedLive: number;
     }>("/api/recurring/run", {});
     setRunning(false);
     if (res.error || !res.data) {
       toast.error(res.error ?? "Failed to run scheduler.");
       return;
     }
-    const { spawned, evaluated } = res.data;
-    setRunMessage(
+    const { spawned, evaluated, skippedLive } = res.data;
+    const parts = [
       spawned === 0
         ? `Evaluated ${evaluated}, nothing was due.`
         : `Spawned ${spawned} new card${spawned === 1 ? "" : "s"}.`,
-    );
+    ];
+    if (skippedLive > 0) {
+      parts.push(
+        `${skippedLive} already ${skippedLive === 1 ? "has" : "have"} a card on the board.`,
+      );
+    }
+    setRunMessage(parts.join(" "));
     router.refresh();
   }
 
@@ -210,7 +228,7 @@ export function RecurringList({
           <div>Recurrence</div>
           <div>Assignees</div>
           <div>Last Spawned</div>
-          <div>Drops Into</div>
+          <div>Next instance</div>
           <div className="text-right pr-1">Status</div>
         </div>
         <div className="divide-y divide-ink-100">
@@ -245,9 +263,9 @@ export function RecurringList({
                     onChange={(e) => void updateRule(r, e.target.value)}
                     className="bg-surface border border-ink-200 rounded px-2 py-1 text-[12px]"
                   >
-                    {RULE_KEYS.map((k) => (
+                    {RECURRING_RULES.map((k) => (
                       <option key={k} value={k}>
-                        {RULE_LABELS[k].name}
+                        {RECURRING_LABELS[k]}
                       </option>
                     ))}
                   </select>
@@ -280,7 +298,9 @@ export function RecurringList({
                   {r.boardName}
                 </div>
                 <div className="text-[11px] text-ink-400 ml-4">
-                  → To Do{r.columnName !== "To Do" ? ` (currently ${r.columnName})` : ""}
+                  {r.archivedAt
+                    ? `Next: ${r.recurringRule ? RECURRING_LABELS[r.recurringRule as RecurringRule] ?? r.recurringRule : "—"}`
+                    : `On the board now (${r.columnName})`}
                 </div>
               </div>
               <div className="flex items-center justify-end gap-2">
@@ -377,11 +397,11 @@ export function RecurringList({
               </div>
               <div>
                 <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500 mb-1">
-                  Drops Into
+                  Next instance
                 </div>
                 <div className="font-medium text-ink-800 flex items-center gap-1">
                   <I.Board size={12} className="text-ink-400" />
-                  {r.boardName}
+                  {r.archivedAt ? "Pending" : "On the board"}
                 </div>
               </div>
             </div>

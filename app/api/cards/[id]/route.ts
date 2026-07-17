@@ -19,6 +19,7 @@ import {
 } from "@/lib/data/cards";
 import { setCardLabels } from "@/lib/data/labels";
 import { notifyAssigned, notifyCardDone } from "@/lib/data/notifications";
+import { RECURRING_RULES, type RecurringRule } from "@/lib/data/recurring";
 import type { Priority } from "@/types";
 
 const ALLOWED_PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -94,10 +95,21 @@ export async function PATCH(
     }
     if (typeof body.isRecurring === "boolean") {
       updates.isRecurring = body.isRecurring;
+      // First time this card becomes a carrier: give it a series id and
+      // anchor lastRecurredAt to now so it isn't immediately treated as
+      // overdue for a spawn (see lib/data/recurring.ts).
+      if (body.isRecurring && !before.recurringSeriesId) {
+        updates.recurringSeriesId = params.id;
+        updates.lastRecurredAt = new Date();
+      }
     }
     if (body.recurringRule === null) updates.recurringRule = null;
-    else if (typeof body.recurringRule === "string")
+    else if (typeof body.recurringRule === "string") {
+      if (!RECURRING_RULES.includes(body.recurringRule as RecurringRule)) {
+        return fail("Unknown recurrence rule.");
+      }
       updates.recurringRule = body.recurringRule;
+    }
     if (typeof body.recurringPaused === "boolean") {
       updates.recurringPaused = body.recurringPaused;
     }

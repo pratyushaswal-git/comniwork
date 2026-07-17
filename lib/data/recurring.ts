@@ -2,16 +2,14 @@ import type { Card } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { logActivity } from "./activity";
 
-// Recurrence rules supported per CLAUDE.md spec.
-export const RECURRING_RULES = [
-  "DAILY",
-  "EVERY_MONDAY",
-  "WEEKLY",
-  "BIWEEKLY",
-  "MONTHLY",
-  "FIRST_OF_MONTH",
-] as const;
-export type RecurringRule = (typeof RECURRING_RULES)[number];
+// Recurrence rules supported per CLAUDE.md spec. Re-exported from the
+// client-safe lib/recurring-rules.ts (this module pulls in `prisma`, so it
+// can't itself be imported from client components).
+export {
+  RECURRING_RULES,
+  RECURRING_LABELS,
+  type RecurringRule,
+} from "@/lib/recurring-rules";
 
 // Zero out time-of-day so date-only comparisons are reliable.
 function startOfDay(d: Date): Date {
@@ -77,14 +75,22 @@ export function recurringIsDue(
   }
 }
 
-// Spawn a fresh copy of a recurring template card. Returns the new card row.
+// Spawn a fresh copy of a recurring CARRIER card, rotating the carrier flag
+// onto the new copy. Returns the new card row.
+//
+// Comniwork keeps at most one live instance of a recurring task on the board
+// at a time: the "carrier" is the single card in a recurringSeriesId group
+// that currently has isRecurring=true. When the carrier is archived and its
+// rule comes due again, this function creates the next instance AS the new
+// carrier and demotes the old one (isRecurring=false) — it becomes a plain
+// historical card. See runRecurringScheduler for the guard that keeps this
+// to one spawn at a time.
 //
 // Destination column: the template's board's column literally named "To Do",
 // case-insensitive; if no such column exists we fall back to the template's
-// current column. Same assignees, same labels, copied description,
-// priority, and a snapshot of checklists (items reset to incomplete). The
-// new card is appended (highest position + 1) and the template's
-// `lastRecurredAt` is bumped to now in the same transaction.
+// current column. Same assignees, same labels, copied description, priority,
+// due date, and a snapshot of checklists (items reset to incomplete). The
+// new card is appended (highest position + 1).
 export async function spawnRecurringCard(
   templateId: string,
   now: Date = new Date(),
@@ -124,6 +130,7 @@ export async function spawnRecurringCard(
     select: { position: true },
   });
   const position = (lastInDest?.position ?? -1) + 1;
+  const seriesId = template.recurringSeriesId ?? template.id;
 
   const [created] = await prisma.$transaction([
     prisma.card.create({
@@ -131,12 +138,15 @@ export async function spawnRecurringCard(
         title: template.title,
         description: template.description,
         priority: template.priority,
+        dueDate: template.dueDate,
         columnId: destCol.id,
         position,
-        // The fresh copy is NOT itself recurring — it's a one-off spawn.
-        isRecurring: false,
-        recurringRule: null,
+        // The new spawn becomes the carrier — the one live instance.
+        isRecurring: true,
+        recurringRule: template.recurringRule,
         recurringPaused: false,
+        lastRecurredAt: now,
+        recurringSeriesId: seriesId,
         // Carry forward assignees + labels.
         assignees: template.assignees.length
           ? {
@@ -167,9 +177,14 @@ export async function spawnRecurringCard(
           : undefined,
       },
     }),
+    // Demote the old carrier — it's now a historical instance of the series.
     prisma.card.update({
       where: { id: templateId },
-      data: { lastRecurredAt: now },
+      data: {
+        lastRecurredAt: now,
+        isRecurring: false,
+        recurringSeriesId: seriesId,
+      },
     }),
   ]);
 
@@ -218,18 +233,23 @@ async function firstWorkspaceMember(
   return row?.column.board.workspace.members[0]?.userId ?? null;
 }
 
-// Walk every active recurring card across the system and spawn any that
-// are due. Returns a summary the caller can log / show in the UI.
+// Walk every active recurring card across the system and spawn the next
+// instance for any series that's due. Returns a summary the caller can log
+// / show in the UI.
 export interface RunSummary {
   evaluated: number;
   spawned: number;
   spawnedIds: string[];
+  // Carriers that are still live on the board (not archived) — these are
+  // skipped by design: a recurring series only ever has one instance on the
+  // board at a time, so the next one can't appear until this one is archived.
+  skippedLive: number;
 }
 
 export async function runRecurringScheduler(
   now: Date = new Date(),
 ): Promise<RunSummary> {
-  const templates = await prisma.card.findMany({
+  const carriers = await prisma.card.findMany({
     where: {
       isRecurring: true,
       recurringPaused: false,
@@ -240,20 +260,35 @@ export async function runRecurringScheduler(
       recurringRule: true,
       lastRecurredAt: true,
       createdAt: true,
+      archivedAt: true,
     },
   });
 
   const spawnedIds: string[] = [];
-  for (const t of templates) {
-    const anchor = t.lastRecurredAt ?? t.createdAt;
-    if (recurringIsDue(t.recurringRule, anchor, now)) {
-      const created = await spawnRecurringCard(t.id, now);
+  let skippedLive = 0;
+
+  for (const c of carriers) {
+    // THE ONE-INSTANCE GUARD: the carrier is still on the board, so this
+    // recurring task already has its live instance. Do nothing.
+    if (c.archivedAt === null) {
+      skippedLive++;
+      continue;
+    }
+    const anchor = c.lastRecurredAt ?? c.createdAt;
+    if (!recurringIsDue(c.recurringRule, anchor, now)) continue;
+    try {
+      const created = await spawnRecurringCard(c.id, now);
       if (created) spawnedIds.push(created.id);
+    } catch (e) {
+      // Isolate failures — one bad series must not abort the whole run.
+      console.error(`[recurring] spawn failed for ${c.id}`, e);
     }
   }
+
   return {
-    evaluated: templates.length,
+    evaluated: carriers.length,
     spawned: spawnedIds.length,
     spawnedIds,
+    skippedLive,
   };
 }

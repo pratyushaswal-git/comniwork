@@ -35,6 +35,8 @@ export interface CardView {
   labels: LabelView[];
   isRecurring: boolean;
   recurringRule: string | null;
+  recurringPaused: boolean;
+  archivedAt: string | null;
   assignees: UserLite[];
   due: string;
   dueState: DueState;
@@ -128,6 +130,8 @@ export function toCardView(card: CardForView): CardView {
     labels,
     isRecurring: card.isRecurring,
     recurringRule: card.recurringRule,
+    recurringPaused: card.recurringPaused,
+    archivedAt: card.archivedAt ? card.archivedAt.toISOString() : null,
     assignees,
     due,
     dueState,

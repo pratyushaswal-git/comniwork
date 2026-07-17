@@ -3,6 +3,10 @@
   "regions": ["bom1"],
   "crons": [
     {
+      "path": "/api/archive/sweep",
+      "schedule": "50 5 * * *"
+    },
+    {
       "path": "/api/recurring/run",
       "schedule": "0 6 * * *"
     },

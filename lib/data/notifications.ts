@@ -282,6 +282,7 @@ export async function runDueDateNotifier(
       where: {
         dueDate: { gt: now, lte: dueWindowEnd },
         assignees: { some: {} },
+        archivedAt: null,
         column: { name: { not: "Done" } },
       },
       select: CARD_SWEEP_SELECT,
@@ -290,6 +291,7 @@ export async function runDueDateNotifier(
       where: {
         dueDate: { lt: dayStart },
         assignees: { some: {} },
+        archivedAt: null,
         column: { name: { not: "Done" } },
       },
       select: CARD_SWEEP_SELECT,
