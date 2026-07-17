@@ -12,6 +12,7 @@ import { Wordmark } from "@/components/ui/Wordmark";
 import { CreateWorkspaceModal } from "@/components/layout/CreateWorkspaceModal";
 import type { WorkspaceLite } from "@/lib/data/workspaces";
 import { avatarColor } from "@/lib/utils";
+import { APP_VERSION } from "@/lib/version";
 import type { ChromeUser } from "@/types";
 
 export function Sidebar({
@@ -292,6 +293,12 @@ export function Sidebar({
           </div>
         )}
       </div>
+
+      {!collapsed && (
+        <div className="px-3 pb-2 text-center text-[10px] text-indigo-300/50 select-none">
+          {APP_VERSION}
+        </div>
+      )}
     </aside>
     {createWsOpen && (
       <CreateWorkspaceModal
