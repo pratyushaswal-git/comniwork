@@ -38,3 +38,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local-only working notes (kept on disk, not published)
+CLAUDE.md
+SESSION_LOG.md
+TESTS.md
+/design/
+.claude/
